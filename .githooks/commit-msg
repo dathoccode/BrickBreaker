@@ -13,7 +13,7 @@ fi
 
 # Conventional Commits regex pattern:
 # Format: <type>(<scope>)?: <subject> or <type>(<scope>)?!: <subject>
-PATTERN="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9_\-\./ ]+\))?(!)?: (.+)$"
+PATTERN="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9_./ -]+\))?(!)?: (.+)$"
 
 if ! echo "$FIRST_LINE" | grep -Eq "$PATTERN"; then
     echo ""
