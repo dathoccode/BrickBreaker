@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using BlockClash.Audio;
+using BlockClash.Shapes;
 
 namespace BlockClash.UI
 {
@@ -89,6 +90,11 @@ namespace BlockClash.UI
         {
             PlayClick();
             Time.timeScale = 1f;
+
+            if (ShapeSpawner.Instance != null)
+            {
+                ShapeSpawner.Instance.SaveCurrentSessionState(syncImmediate: true);
+            }
 
             if (!string.IsNullOrEmpty(menuSceneName))
             {

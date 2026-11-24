@@ -6,6 +6,7 @@ using BlockClash.Manager;
 using BlockClash.Shapes;
 using BlockClash.Audio;
 using BlockClash.Multiplayer;
+using BlockClash.Ads;
 
 namespace BlockClash.UI
 {
@@ -16,6 +17,7 @@ namespace BlockClash.UI
         [SerializeField] private TMP_Text bestScoreText;
         [SerializeField] private GameObject newRecordBadge;
         [SerializeField] private Button replayButton;
+        [SerializeField] private Button reviveAdButton;
 
         public bool IsOpen => gameObject.activeInHierarchy;
 
@@ -32,6 +34,11 @@ namespace BlockClash.UI
             {
                 replayButton.onClick.RemoveListener(OnReplayButtonClicked);
             }
+
+            if (reviveAdButton != null)
+            {
+                reviveAdButton.onClick.RemoveListener(OnReviveAdButtonClicked);
+            }
         }
 
         private void BindButtons()
@@ -40,6 +47,12 @@ namespace BlockClash.UI
             {
                 replayButton.onClick.RemoveListener(OnReplayButtonClicked);
                 replayButton.onClick.AddListener(OnReplayButtonClicked);
+            }
+
+            if (reviveAdButton != null)
+            {
+                reviveAdButton.onClick.RemoveListener(OnReviveAdButtonClicked);
+                reviveAdButton.onClick.AddListener(OnReviveAdButtonClicked);
             }
         }
 
@@ -55,6 +68,13 @@ namespace BlockClash.UI
                 newRecordBadge.SetActive(isNewBest);
             }
 
+            // Chỉ cho phép hồi sinh bằng quảng cáo tối đa 1 lần mỗi ván
+            bool canRevive = ShapeSpawner.Instance != null && ShapeSpawner.Instance.CanUseRevive;
+            if (reviveAdButton != null)
+            {
+                reviveAdButton.gameObject.SetActive(canRevive);
+            }
+
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
         }
@@ -62,6 +82,28 @@ namespace BlockClash.UI
         public void Hide()
         {
             gameObject.SetActive(false);
+        }
+
+        public void OnReviveAdButtonClicked()
+        {
+            if (ShapeSpawner.Instance == null || !ShapeSpawner.Instance.CanUseRevive)
+            {
+                return;
+            }
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
+
+            AdManager.Instance.ShowRewardedAd(onRewardEarned: () =>
+            {
+                Hide();
+                if (ShapeSpawner.Instance != null)
+                {
+                    ShapeSpawner.Instance.ReviveWithCenterClear();
+                }
+            });
         }
 
         public void OnReplayButtonClicked()
