@@ -1,0 +1,30 @@
+# <type>(<scope>): <subject> (Toi da 50 ky tu, the menh lenh, khong dau cham cuoi)
+# |<----  Hay viet tieu de tren dong nay (toi da 50-72 ky tu)  ---->|
+
+# <body>: Giai thich TAI SAO can thay doi, thay doi NHU THE NAO (be dong <= 72 ky tu)
+# - Van de truoc day la gi?
+# - Giai phap duoc trien khai ra sao?
+
+# <footer>: Breaking changes hoac Ticket/Issue tracking
+# BREAKING CHANGE: <mo ta thay doi pha vo tuong thich nguoc>
+# Closes #123, Fixes #456, Refs #789
+# ----------------------------------------------------------------------
+# DANH SACH TYPE HOP LE:
+#   feat     : Tinh nang moi (New feature)
+#   fix      : Sua loi / bug (Bug fix)
+#   docs     : Cap nhat tai lieu, README, code comments
+#   style    : Format code, khoang trang, khong doi logic code
+#   refactor : Tai cau truc code (khong them tinh nang, khong sua bug)
+#   perf     : Toi uu hieu nang (Performance improvement)
+#   test     : Them hoac sua test (Unit test, Integration test)
+#   build    : He thong build, dependencies (NuGet, Unity Packages,...)
+#   ci       : Cau hinh CI/CD (GitHub Actions, workflow)
+#   chore    : Cong viec bao tri, cau hinh, .gitignore
+#   revert   : Hoan tac mot commit truoc do
+#
+# VI DU:
+#   feat(player): add double jump mechanic
+#   fix(ui): prevent inventory window clipping off-screen
+#   perf(physics): reduce raycast queries in enemy detection
+#   chore(git): setup conventional commit hooks and template
+# ----------------------------------------------------------------------

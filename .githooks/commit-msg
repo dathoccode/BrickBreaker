@@ -1,0 +1,57 @@
+#!/usr/bin/env sh
+
+# Path to the commit message file
+COMMIT_MSG_FILE="$1"
+
+# Extract first non-comment, non-empty line
+FIRST_LINE=$(grep -v '^#' "$COMMIT_MSG_FILE" | grep -v '^[[:space:]]*$' | head -n 1)
+
+# Allow merge commits or fixup/squash/revert generated automatically
+if echo "$FIRST_LINE" | grep -Eq '^(Merge |fixup! |squash! |Revert \")'; then
+    exit 0
+fi
+
+# Conventional Commits regex pattern:
+# Format: <type>(<scope>)?: <subject> or <type>(<scope>)?!: <subject>
+PATTERN="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9_\-\./ ]+\))?(!)?: (.+)$"
+
+if ! echo "$FIRST_LINE" | grep -Eq "$PATTERN"; then
+    echo ""
+    echo "================================================================================"
+    echo "[COMMIT REJECTED] Commit message khong dung chuan Conventional Commits!"
+    echo "================================================================================"
+    echo "  Noi dung cua ban: \"$FIRST_LINE\""
+    echo ""
+    echo "  Cau truc chuan:"
+    echo "    <type>(<scope>): <subject>"
+    echo ""
+    echo "  Cac <type> hop le:"
+    echo "    feat     : Them tinh nang moi"
+    echo "    fix      : Sua loi / bug"
+    echo "    docs     : Cap nhat tai lieu, README, code comments"
+    echo "    style    : Format code, khoang trang (khong anh huong logic)"
+    echo "    refactor : Tai cau truc code (khong them tinh nang, khong sua bug)"
+    echo "    perf     : Cai thien hieu nang (performance)"
+    echo "    test     : Them hoac sua unit test, integration test"
+    echo "    build    : Thay doi he thong build, dependencies (NuGet, Packages,...)"
+    echo "    ci       : Cau hinh CI/CD (GitHub Actions, etc.)"
+    echo "    chore    : Cong viec bao tri, cap nhat .gitignore, tooling"
+    echo "    revert   : Hoan tac mot commit truoc do"
+    echo ""
+    echo "  Vi du mau:"
+    echo "    feat(player): add double jump ability"
+    echo "    fix(ui): resolve inventory overlapping on mobile"
+    echo "    perf(render): optimize draw calls in dungeon scene"
+    echo "    chore: configure git commit template and hook"
+    echo "================================================================================"
+    echo ""
+    exit 1
+fi
+
+# Check subject line length warning (> 72 characters)
+SUBJECT_LEN=$(printf "%s" "$FIRST_LINE" | wc -m | tr -d ' ')
+if [ "$SUBJECT_LEN" -gt 72 ]; then
+    echo "[WARNING] Dong tieu de dai $SUBJECT_LEN ky tu (khuyen nghi toi da 50-72 ky tu)."
+fi
+
+exit 0
