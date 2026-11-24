@@ -18,6 +18,7 @@ namespace BlockClash.Cloud
         public int winStreak;
         public List<string> unlockedSkins = new List<string>();
         public long lastSyncTimestamp;
+        public SavedSessionData savedSession = new SavedSessionData();
 
         public PlayerData()
         {
@@ -35,6 +36,7 @@ namespace BlockClash.Cloud
             winStreak = 0;
             unlockedSkins = new List<string> { "default" };
             lastSyncTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            savedSession = new SavedSessionData();
         }
 
         public string ToJson()
@@ -55,6 +57,17 @@ namespace BlockClash.Cloud
                 return new PlayerData();
             }
         }
+    }
+
+    [Serializable]
+    public class SavedSessionData
+    {
+        public bool hasActiveSession;
+        public int currentScore;
+        public int currentStreak;
+        public bool hasUsedRevive;
+        public string[] cellColorHexes = new string[64];
+        public string[] slotShapeNames = new string[3];
     }
 
     public enum SyncStatus

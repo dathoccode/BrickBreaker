@@ -29,6 +29,7 @@ namespace BlockClash.Cloud
         private string LocalSavePath => Path.Combine(Application.persistentDataPath, LocalSaveFileName);
         private bool HasUnsyncedLocalChanges => PlayerPrefs.GetInt(PrefKeyHasUnsynced, 0) == 1;
         private bool lastPullFoundCloudRecord = false;
+        private Coroutine debouncedSessionSyncCoroutine;
 
         private void Awake()
         {
@@ -207,6 +208,73 @@ namespace BlockClash.Cloud
             }
         }
 
+        public void SaveSessionState(SavedSessionData sessionData, bool syncImmediate = false)
+        {
+            if (CurrentPlayer == null || sessionData == null) return;
+
+            CurrentPlayer.savedSession = sessionData;
+            MarkLocalDirty(true);
+            SaveLocalData();
+
+            if (!enableCloudSync) return;
+
+            if (syncImmediate)
+            {
+                if (debouncedSessionSyncCoroutine != null)
+                {
+                    StopCoroutine(debouncedSessionSyncCoroutine);
+                    debouncedSessionSyncCoroutine = null;
+                }
+                SyncWithCloud();
+            }
+            else
+            {
+                if (debouncedSessionSyncCoroutine != null)
+                {
+                    StopCoroutine(debouncedSessionSyncCoroutine);
+                }
+                debouncedSessionSyncCoroutine = StartCoroutine(DebouncedSessionSyncRoutine());
+            }
+        }
+
+        public void ClearSavedSession(bool syncImmediate = true)
+        {
+            if (CurrentPlayer == null) return;
+
+            CurrentPlayer.savedSession = new SavedSessionData { hasActiveSession = false };
+            MarkLocalDirty(true);
+            SaveLocalData();
+
+            if (enableCloudSync && syncImmediate)
+            {
+                if (debouncedSessionSyncCoroutine != null)
+                {
+                    StopCoroutine(debouncedSessionSyncCoroutine);
+                    debouncedSessionSyncCoroutine = null;
+                }
+                SyncWithCloud();
+            }
+        }
+
+        private IEnumerator DebouncedSessionSyncRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.5f);
+            debouncedSessionSyncCoroutine = null;
+            yield return StartCoroutine(SyncRoutine());
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus && CurrentPlayer != null && HasUnsyncedLocalChanges)
+            {
+                SaveLocalData();
+                if (enableCloudSync)
+                {
+                    SyncWithCloud();
+                }
+            }
+        }
+
         private string BuildPlayerEndpointUrl()
         {
             string baseUrl = customCloudEndpointUrl.Trim().TrimEnd('/');
@@ -286,6 +354,10 @@ namespace BlockClash.Cloud
                                 CurrentPlayer.wins = cloudData.wins;
                                 CurrentPlayer.losses = cloudData.losses;
                                 CurrentPlayer.winStreak = cloudData.winStreak;
+                                if (cloudData.savedSession != null)
+                                {
+                                    CurrentPlayer.savedSession = cloudData.savedSession;
+                                }
                                 MarkLocalDirty(false);
                             }
                             else
