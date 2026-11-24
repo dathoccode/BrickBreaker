@@ -125,6 +125,77 @@ namespace BlockClash.Manager
             }
         }
 
+        public void ClearCenterArea(int areaWidth = 4, int areaHeight = 4)
+        {
+            ClearAllHighlights();
+            int startX = Mathf.Max(0, (Width - areaWidth) / 2);
+            int startY = Mathf.Max(0, (Height - areaHeight) / 2);
+            int endX = Mathf.Min(Width, startX + areaWidth);
+            int endY = Mathf.Min(Height, startY + areaHeight);
+
+            for (int x = startX; x < endX; x++)
+            {
+                for (int y = startY; y < endY; y++)
+                {
+                    if (cells[x, y] != null)
+                    {
+                        cells[x, y].Clear();
+                    }
+                }
+            }
+        }
+
+        public string[] ExportGridColorsHex()
+        {
+            string[] hexes = new string[Width * Height];
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    int idx = y * Width + x;
+                    if (cells[x, y] != null && cells[x, y].IsOccupied)
+                    {
+                        hexes[idx] = ColorUtility.ToHtmlStringRGB(cells[x, y].OccupiedColor);
+                    }
+                    else
+                    {
+                        hexes[idx] = string.Empty;
+                    }
+                }
+            }
+            return hexes;
+        }
+
+        public void RestoreGridFromColorsHex(string[] colorHexes, Sprite blockSprite)
+        {
+            ClearAllHighlights();
+            if (colorHexes == null || colorHexes.Length < Width * Height)
+            {
+                return;
+            }
+
+            Sprite activeSprite = blockSprite != null ? blockSprite : cellBackgroundSprite;
+
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    if (cells[x, y] == null) continue;
+
+                    int idx = y * Width + x;
+                    string hex = colorHexes[idx];
+                    if (!string.IsNullOrEmpty(hex) && ColorUtility.TryParseHtmlString("#" + hex, out Color restoredColor))
+                    {
+                        cells[x, y].SetOccupied(activeSprite, restoredColor);
+                    }
+                    else
+                    {
+                        cells[x, y].Clear();
+                    }
+                }
+            }
+        }
+
         private void UpdateMetricsFromSceneCells()
         {
             if (gridContainer == null) return;

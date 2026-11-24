@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using BlockClash.Manager;
+using BlockClash.Cloud;
+using BlockClash.Score;
+using BlockClash.Multiplayer;
 
 namespace BlockClash.Shapes
 {
@@ -23,6 +26,13 @@ namespace BlockClash.Shapes
         // pooled shapes for each slot to avoid frequent instantiation (Object pooling)
         private readonly DraggableShape[] pooledSlotShapes = new DraggableShape[SlotCount];
         private readonly List<ShapeDefinition> shapePool = new List<ShapeDefinition>();
+
+        private bool hasUsedRevive = false;
+        private bool hasRestoredSession = false;
+        private bool hasPlacedMoveInSession = false;
+
+        public bool HasUsedRevive => hasUsedRevive;
+        public bool CanUseRevive => !hasUsedRevive;
 
         public event Action OnGameOver;
         public event Action<int> OnShapePlacedSuccess;
@@ -46,7 +56,40 @@ namespace BlockClash.Shapes
 
         private void Start()
         {
+            if (CloudDataManager.Instance != null)
+            {
+                CloudDataManager.Instance.OnDataLoaded += HandleCloudDataLoaded;
+            }
+
+            if (IsSoloMode() && TryRestoreSavedSession())
+            {
+                return;
+            }
+
+            hasUsedRevive = false;
             SpawnThreeShapes();
+        }
+
+        private void OnDestroy()
+        {
+            if (CloudDataManager.Instance != null)
+            {
+                CloudDataManager.Instance.OnDataLoaded -= HandleCloudDataLoaded;
+            }
+        }
+
+        private bool IsSoloMode()
+        {
+            return MultiplayerBattleManager.Instance == null ||
+                   MultiplayerBattleManager.Instance.CurrentMatchMode == MatchMode.Solo;
+        }
+
+        private void HandleCloudDataLoaded(PlayerData player)
+        {
+            if (!hasRestoredSession && !hasPlacedMoveInSession && IsSoloMode())
+            {
+                TryRestoreSavedSession();
+            }
         }
 
         public void SpawnThreeShapes()
@@ -62,7 +105,7 @@ namespace BlockClash.Shapes
             CheckGameOver();
         }
 
-        private void SpawnShapeAtSlot(int slotIndex)
+        private void SpawnShapeAtSlot(int slotIndex, ShapeDefinition specificDef = null)
         {
             if (shapePool.Count == 0 || slotTransforms == null || slotIndex >= slotTransforms.Length) return;
 
@@ -70,8 +113,12 @@ namespace BlockClash.Shapes
 
             if (slotRect == null) return;
 
-            int randIndex = UnityEngine.Random.Range(0, shapePool.Count);
-            ShapeDefinition chosenDef = shapePool[randIndex];
+            ShapeDefinition chosenDef = specificDef;
+            if (chosenDef == null)
+            {
+                int randIndex = UnityEngine.Random.Range(0, shapePool.Count);
+                chosenDef = shapePool[randIndex];
+            }
 
             DraggableShape draggable = pooledSlotShapes[slotIndex];
             if (draggable == null)
@@ -98,6 +145,7 @@ namespace BlockClash.Shapes
 
         private void HandleShapePlaced(DraggableShape shape)
         {
+            hasPlacedMoveInSession = true;
             int index = shape.SlotIndex;
             if (index >= 0 && index < SlotCount)
             {
@@ -114,6 +162,11 @@ namespace BlockClash.Shapes
             {
                 CheckGameOver();
             }
+
+            if (IsSoloMode() && HasAnyValidMoveForCurrentShapes())
+            {
+                SaveCurrentSessionState(syncImmediate: false);
+            }
         }
 
         public bool AreAllSlotsEmpty()
@@ -125,11 +178,9 @@ namespace BlockClash.Shapes
             return true;
         }
 
-        public void CheckGameOver()
+        private bool HasAnyValidMoveForCurrentShapes()
         {
-            if (GridManager.Instance == null) return;
-
-            bool hasAnyValidMove = false;
+            if (GridManager.Instance == null) return true;
 
             for (int i = 0; i < SlotCount; i++)
             {
@@ -143,24 +194,51 @@ namespace BlockClash.Shapes
                     {
                         if (GridManager.Instance.CanPlaceShape(offsets, x, y))
                         {
-                            hasAnyValidMove = true;
-                            break;
+                            return true;
                         }
                     }
-                    if (hasAnyValidMove) break;
                 }
-
-                if (hasAnyValidMove) break;
             }
 
-            if (!hasAnyValidMove)
+            return false;
+        }
+
+        public void CheckGameOver()
+        {
+            if (GridManager.Instance == null) return;
+
+            if (!HasAnyValidMoveForCurrentShapes())
             {
+                if (IsSoloMode() && CloudDataManager.Instance != null)
+                {
+                    CloudDataManager.Instance.ClearSavedSession(syncImmediate: true);
+                }
+
                 Debug.Log("<color=red>GAME OVER! Không còn vị trí nào vừa với các khối còn lại.</color>");
                 OnGameOver?.Invoke();
             }
         }
 
-        public void ResetGame()
+        public void ReviveWithCenterClear()
+        {
+            if (hasUsedRevive) return;
+
+            hasUsedRevive = true;
+
+            if (GridManager.Instance != null)
+            {
+                GridManager.Instance.ClearCenterArea(4, 4);
+            }
+
+            RerollAllShapes();
+
+            if (IsSoloMode())
+            {
+                SaveCurrentSessionState(syncImmediate: true);
+            }
+        }
+
+        public void RerollAllShapes()
         {
             for (int i = 0; i < SlotCount; i++)
             {
@@ -172,6 +250,135 @@ namespace BlockClash.Shapes
             }
 
             SpawnThreeShapes();
+        }
+
+        public void ResetGame()
+        {
+            hasUsedRevive = false;
+            hasPlacedMoveInSession = false;
+
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (currentShapes[i] != null)
+                {
+                    currentShapes[i].gameObject.SetActive(false);
+                    currentShapes[i] = null;
+                }
+            }
+
+            if (IsSoloMode() && CloudDataManager.Instance != null)
+            {
+                CloudDataManager.Instance.ClearSavedSession(syncImmediate: true);
+            }
+
+            SpawnThreeShapes();
+        }
+
+        public void SaveCurrentSessionState(bool syncImmediate)
+        {
+            if (!IsSoloMode() || CloudDataManager.Instance == null || GridManager.Instance == null)
+            {
+                return;
+            }
+
+            SavedSessionData session = new SavedSessionData
+            {
+                hasActiveSession = true,
+                currentScore = ScoreManager.Instance != null ? ScoreManager.Instance.CurrentScore : 0,
+                currentStreak = ScoreManager.Instance != null ? ScoreManager.Instance.CurrentStreak : 0,
+                hasUsedRevive = hasUsedRevive,
+                cellColorHexes = GridManager.Instance.ExportGridColorsHex(),
+                slotShapeNames = new string[SlotCount]
+            };
+
+            for (int i = 0; i < SlotCount; i++)
+            {
+                session.slotShapeNames[i] = currentShapes[i] != null && currentShapes[i].Definition != null
+                    ? currentShapes[i].Definition.shapeName
+                    : string.Empty;
+            }
+
+            CloudDataManager.Instance.SaveSessionState(session, syncImmediate);
+        }
+
+        public bool TryRestoreSavedSession()
+        {
+            if (CloudDataManager.Instance == null ||
+                CloudDataManager.Instance.CurrentPlayer == null ||
+                CloudDataManager.Instance.CurrentPlayer.savedSession == null ||
+                !CloudDataManager.Instance.CurrentPlayer.savedSession.hasActiveSession)
+            {
+                return false;
+            }
+
+            SavedSessionData session = CloudDataManager.Instance.CurrentPlayer.savedSession;
+            if (session.cellColorHexes == null || session.cellColorHexes.Length < GridManager.Width * GridManager.Height)
+            {
+                return false;
+            }
+
+            hasRestoredSession = true;
+            hasUsedRevive = session.hasUsedRevive;
+
+            if (GridManager.Instance != null)
+            {
+                GridManager.Instance.RestoreGridFromColorsHex(session.cellColorHexes, defaultBlockSprite);
+            }
+
+            if (ScoreManager.Instance != null)
+            {
+                ScoreManager.Instance.RestoreScoreState(session.currentScore, session.currentStreak);
+            }
+
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (currentShapes[i] != null)
+                {
+                    currentShapes[i].gameObject.SetActive(false);
+                    currentShapes[i] = null;
+                }
+            }
+
+            bool restoredAnySlot = false;
+            if (session.slotShapeNames != null)
+            {
+                for (int i = 0; i < SlotCount && i < session.slotShapeNames.Length; i++)
+                {
+                    string shapeName = session.slotShapeNames[i];
+                    if (string.IsNullOrEmpty(shapeName)) continue;
+
+                    ShapeDefinition def = FindShapeDefinitionByName(shapeName);
+                    if (def != null)
+                    {
+                        SpawnShapeAtSlot(i, def);
+                        restoredAnySlot = true;
+                    }
+                }
+            }
+
+            if (!restoredAnySlot || AreAllSlotsEmpty())
+            {
+                SpawnThreeShapes();
+            }
+            else
+            {
+                CheckGameOver();
+            }
+
+            Debug.Log($"<color=cyan>[ShapeSpawner] Đã khôi phục ván chơi trước đó! (Score={session.currentScore}, ReviveUsed={hasUsedRevive})</color>");
+            return true;
+        }
+
+        private ShapeDefinition FindShapeDefinitionByName(string shapeName)
+        {
+            for (int i = 0; i < shapePool.Count; i++)
+            {
+                if (string.Equals(shapePool[i].shapeName, shapeName, StringComparison.Ordinal))
+                {
+                    return shapePool[i];
+                }
+            }
+            return null;
         }
     }
 }

@@ -8,6 +8,7 @@ namespace BlockClash.Core
         public int X { get; private set; }
         public int Y { get; private set; }
         public bool IsOccupied { get; private set; }
+        public Color OccupiedColor { get; private set; }
 
         [Header("Cell Visuals")]
         [SerializeField] private Image cellImage;
@@ -42,6 +43,7 @@ namespace BlockClash.Core
         public void SetOccupied(Sprite blockSprite, Color color)
         {
             IsOccupied = true;
+            OccupiedColor = color;
 
             if (cellImage != null)
             {
@@ -57,6 +59,7 @@ namespace BlockClash.Core
         public void Clear()
         {
             IsOccupied = false;
+            OccupiedColor = defaultBgColor;
 
             if (cellImage != null)
             {

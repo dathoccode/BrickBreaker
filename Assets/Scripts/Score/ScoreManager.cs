@@ -241,5 +241,17 @@ namespace BlockClash.Score
             pendingPlacementPoints = 0;
             OnScoreUpdated?.Invoke(CurrentScore, HighScore);
         }
+
+        public void RestoreScoreState(int savedScore, int savedStreak)
+        {
+            CurrentScore = Mathf.Max(0, savedScore);
+            CurrentStreak = Mathf.Max(0, savedStreak);
+            pendingPlacementPoints = 0;
+            if (CurrentScore > HighScore)
+            {
+                HighScore = CurrentScore;
+            }
+            OnScoreUpdated?.Invoke(CurrentScore, HighScore);
+        }
     }
 }
