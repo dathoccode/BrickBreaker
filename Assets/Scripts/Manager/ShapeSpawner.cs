@@ -13,16 +13,27 @@ namespace BlockClash.Shapes
 
         [Header("Slot Layout Settings")]
         [Tooltip("Khoảng cách ngang giữa 3 khay chứa khối gạch")]
-        [SerializeField] private float slotSpacing = 1.65f;
+        [SerializeField] private float slotSpacing = 1.85f;
         [Tooltip("Độ cao Y của khay chứa (tính từ đáy màn hình)")]
         [SerializeField] private float trayY = -3.2f;
 
+        [Header("Touch Hitbox Settings (Chia 3 Vùng Chạm)")]
+        [Tooltip("Khoảng hở (Gap) giữa 3 vùng chọn để không bị chạm nhầm sang khối bên cạnh")]
+        [SerializeField] private float slotGap = 0.2f;
+        [Tooltip("Chiều cao vùng chạm ngón tay của mỗi khay")]
+        [SerializeField] private float slotTouchHeight = 3.2f;
+
         [Header("Visual Resources")]
-        [Tooltip("Sprite gạch mặc định (kéo từ kenney_puzzle-pack-1 hoặc để trống để tự tạo hình vuông)")]
+        [Tooltip("Sử dụng Sprite khối vát cạnh 3D nền trắng chuẩn để màu các khối lên rực rỡ và nổi bật 100% (không bị ám màu xanh của sprite gốc)")]
+        [SerializeField] private bool useVibrantBeveledSprite = true;
+        [Tooltip("Sprite gạch tùy chỉnh (chỉ dùng khi tắt useVibrantBeveledSprite)")]
         [SerializeField] private Sprite defaultBlockSprite;
 
+        private float slotTouchWidth = 1.65f;
         private readonly DraggableShape[] currentShapes = new DraggableShape[SlotCount];
+        private readonly DraggableShape[] pooledSlotShapes = new DraggableShape[SlotCount];
         private readonly List<ShapeDefinition> shapePool = new List<ShapeDefinition>();
+        private static Sprite cachedBeveledBlockSprite;
 
         public event Action OnGameOver;
         public event Action<int> OnShapePlacedSuccess;
@@ -38,9 +49,13 @@ namespace BlockClash.Shapes
 
             shapePool.AddRange(DefaultShapes.Presets);
 
-            if (defaultBlockSprite == null)
+            if (useVibrantBeveledSprite || defaultBlockSprite == null)
             {
-                defaultBlockSprite = CreateDefaultBlockSprite();
+                if (cachedBeveledBlockSprite == null)
+                {
+                    cachedBeveledBlockSprite = CreateDefaultBlockSprite();
+                }
+                defaultBlockSprite = cachedBeveledBlockSprite;
             }
         }
 
@@ -62,11 +77,17 @@ namespace BlockClash.Shapes
             Camera cam = Camera.main;
             if (cam != null && cam.orthographic)
             {
+                float totalHeight = cam.orthographicSize * 2f;
                 float bottomOfScreen = cam.transform.position.y - cam.orthographicSize;
-                trayY = bottomOfScreen + (cam.orthographicSize * 2f * 0.18f);
+                float screenWorldWidth = totalHeight * cam.aspect;
 
-                float screenWorldWidth = cam.orthographicSize * 2f * cam.aspect;
-                slotSpacing = screenWorldWidth * 0.3f;
+                // Chia đều chiều ngang thành 3 phần cho 3 khay
+                slotSpacing = screenWorldWidth / 3f;
+                trayY = bottomOfScreen + (totalHeight * 0.17f);
+
+                // Chiều rộng vùng chạm = 1/3 chiều ngang trừ đi khoảng Gap
+                slotTouchWidth = Mathf.Max(0.5f, slotSpacing - slotGap);
+                slotTouchHeight = totalHeight * 0.32f;
             }
         }
 
@@ -92,12 +113,23 @@ namespace BlockClash.Shapes
 
             Vector3 slotPos = GetSlotPosition(slotIndex);
 
-            GameObject shapeObj = new GameObject($"Shape_Slot_{slotIndex}");
-            shapeObj.transform.SetParent(transform);
+            DraggableShape draggable = pooledSlotShapes[slotIndex];
+            if (draggable == null)
+            {
+                GameObject shapeObj = new GameObject($"Shape_Slot_{slotIndex}");
+                shapeObj.transform.SetParent(transform, false);
 
-            DraggableShape draggable = shapeObj.AddComponent<DraggableShape>();
-            draggable.Init(chosenDef, slotIndex, slotPos, defaultBlockSprite);
-            draggable.OnShapePlaced += HandleShapePlaced;
+                draggable = shapeObj.AddComponent<DraggableShape>();
+                draggable.OnShapePlaced += HandleShapePlaced;
+                pooledSlotShapes[slotIndex] = draggable;
+            }
+            else
+            {
+                draggable.gameObject.SetActive(true);
+            }
+
+            Vector2 hitboxSize = new Vector2(slotTouchWidth, slotTouchHeight);
+            draggable.Init(chosenDef, slotIndex, slotPos, defaultBlockSprite, hitboxSize);
 
             currentShapes[slotIndex] = draggable;
         }
@@ -178,7 +210,7 @@ namespace BlockClash.Shapes
             {
                 if (currentShapes[i] != null)
                 {
-                    Destroy(currentShapes[i].gameObject);
+                    currentShapes[i].gameObject.SetActive(false);
                     currentShapes[i] = null;
                 }
             }
@@ -188,13 +220,68 @@ namespace BlockClash.Shapes
 
         private Sprite CreateDefaultBlockSprite()
         {
-            Texture2D texture = new Texture2D(32, 32);
-            Color[] colors = new Color[32 * 32];
-            for (int i = 0; i < colors.Length; i++) colors[i] = Color.white;
-            texture.SetPixels(colors);
+            const int size = 64;
+            const int bevel = 6;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+
+            Color[] pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // Bo nhẹ 4 góc 2px để khối gạch mềm mại và tách bạch
+                    bool isCornerCut =
+                        (x + y < 2) ||
+                        ((size - 1 - x) + y < 2) ||
+                        (x + (size - 1 - y) < 2) ||
+                        ((size - 1 - x) + (size - 1 - y) < 2);
+
+                    if (isCornerCut)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    // Viền ngoài 1px
+                    if (x == 0 || x == size - 1 || y == 0 || y == size - 1)
+                    {
+                        pixels[y * size + x] = new Color(0.72f, 0.72f, 0.78f, 1f);
+                    }
+                    // Cạnh vát sáng (Top & Left Bevel)
+                    else if (y >= size - bevel || x < bevel)
+                    {
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, 1f);
+                    }
+                    // Cạnh vát đổ bóng nhẹ (Bottom & Right Bevel)
+                    else if (y < bevel || x >= size - bevel)
+                    {
+                        pixels[y * size + x] = new Color(0.80f, 0.80f, 0.85f, 1f);
+                    }
+                    // Mặt trung tâm sáng rõ 100% để giữ màu gốc tươi rực rỡ
+                    else
+                    {
+                        pixels[y * size + x] = new Color(0.96f, 0.96f, 0.98f, 1f);
+                    }
+                }
+            }
+
+            texture.SetPixels(pixels);
             texture.Apply();
 
-            return Sprite.Create(texture, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 32);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = new Color(0f, 1f, 0.2f, 0.35f);
+            for (int i = 0; i < SlotCount; i++)
+            {
+                Vector3 slotPos = GetSlotPosition(i);
+                Gizmos.DrawWireCube(slotPos, new Vector3(slotTouchWidth, slotTouchHeight, 0.1f));
+            }
         }
     }
 }

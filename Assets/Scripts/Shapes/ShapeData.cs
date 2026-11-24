@@ -21,63 +21,180 @@ namespace BlockClash.Shapes
 
     public static class DefaultShapes
     {
-        // Danh sách các khối gạch tiêu chuẩn (1x1, 2x2, đường thẳng, chữ L, chữ T)
+        // Bảng màu Neon
+        private static readonly Color ColSunnyYellow   = new Color(1.00f, 0.88f, 0.12f, 1f); // #FFE01F - Vàng rực
+        private static readonly Color ColElectricCyan  = new Color(0.00f, 0.90f, 1.00f, 1f); // #00E5FF - Xanh Cyan sáng
+        private static readonly Color ColNeonGreen     = new Color(0.15f, 0.95f, 0.42f, 1f); // #26F26B - Xanh lá Neon
+        private static readonly Color ColCrimsonRed    = new Color(1.00f, 0.22f, 0.35f, 1f); // #FF3859 - Đỏ hồng rực
+        private static readonly Color ColRubyRed       = new Color(1.00f, 0.15f, 0.22f, 1f); // #FF2638 - Đỏ tươi
+        private static readonly Color ColVividOrange   = new Color(1.00f, 0.52f, 0.05f, 1f); // #FF850D - Cam rực
+        private static readonly Color ColAmberGold     = new Color(1.00f, 0.68f, 0.08f, 1f); // #FFAD14 - Vàng cam
+        private static readonly Color ColBrightViolet  = new Color(0.75f, 0.32f, 1.00f, 1f); // #BF52FF - Tím sáng
+        private static readonly Color ColAquaMint      = new Color(0.05f, 0.98f, 0.78f, 1f); // #0DFAC7 - Xanh ngọc sáng
+        private static readonly Color ColSkyBlue       = new Color(0.22f, 0.62f, 1.00f, 1f); // #389EFF - Xanh dương sáng
+        private static readonly Color ColHotPink       = new Color(1.00f, 0.20f, 0.72f, 1f); // #FF33B8 - Hồng Neon
+        private static readonly Color ColCoralOrange   = new Color(1.00f, 0.38f, 0.20f, 1f); // #FF6133 - Cam đỏ
+        private static readonly Color ColLimeGreen     = new Color(0.45f, 0.98f, 0.20f, 1f); // #73FA33 - Xanh nõn chuối
+        private static readonly Color ColMagentaPurple = new Color(0.95f, 0.28f, 0.92f, 1f); // #F247EB - Tím hồng
+
         public static readonly ShapeDefinition[] Presets = new ShapeDefinition[]
         {
-            // 1. Khối đơn 1x1
+            // Dot block (1x1)
             new ShapeDefinition("Dot_1x1", new Vector2Int[] {
                 new Vector2Int(0, 0)
-            }, new Color(0.95f, 0.77f, 0.25f)), // Vàng
+            }, ColSunnyYellow),
 
-            // 2. Đường thẳng 2x1 (Ngang & Dọc)
+            // Short line blocks (2x1, 1x2)
             new ShapeDefinition("Line_2H", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(1, 0)
-            }, new Color(0.2f, 0.75f, 0.95f)), // Xanh dương nhạt
+            }, ColElectricCyan),
             new ShapeDefinition("Line_2V", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(0, 1)
-            }, new Color(0.2f, 0.75f, 0.95f)),
+            }, ColMagentaPurple),
 
-            // 3. Đường thẳng 3x1 (Ngang & Dọc)
+            // Normal line blocks (3x1, 1x3)
             new ShapeDefinition("Line_3H", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0)
-            }, new Color(0.18f, 0.82f, 0.45f)), // Xanh lá
+            }, ColNeonGreen),
             new ShapeDefinition("Line_3V", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2)
-            }, new Color(0.18f, 0.82f, 0.45f)),
+            }, ColNeonGreen),
 
-            // 4. Đường thẳng 4x1 (Ngang & Dọc)
+            // Long line blocks (4x1, 1x4)  
             new ShapeDefinition("Line_4H", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(3, 0)
-            }, new Color(0.95f, 0.35f, 0.35f)), // Đỏ
+            }, ColCrimsonRed),
             new ShapeDefinition("Line_4V", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2), new Vector2Int(0, 3)
-            }, new Color(0.95f, 0.35f, 0.35f)),
+            }, ColCrimsonRed),
 
-            // 5. Khối vuông 2x2
+            // Extra long line blocks (5x1, 1x5)
+            new ShapeDefinition("Line_5H", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(3, 0), new Vector2Int(4, 0)
+            }, ColRubyRed),
+            new ShapeDefinition("Line_5V", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2), new Vector2Int(0, 3), new Vector2Int(0, 4)
+            }, ColRubyRed),
+
+            // Square blocks (2x2, 3x3)
             new ShapeDefinition("Square_2x2", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(1, 0),
                 new Vector2Int(0, 1), new Vector2Int(1, 1)
-            }, new Color(0.98f, 0.55f, 0.15f)), // Cam
+            }, ColVividOrange),
 
-            // 6. Khối chữ L nhỏ (Góc vuông 2x2)
+            new ShapeDefinition("Square_3x3", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0),
+                new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(2, 1),
+                new Vector2Int(0, 2), new Vector2Int(1, 2), new Vector2Int(2, 2)
+            }, ColSunnyYellow),
+
+            // Rectangle blocks (3x2, 2x3)
+            new ShapeDefinition("Rect_3x2", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0),
+                new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(2, 1)
+            }, ColAmberGold),
+
+            new ShapeDefinition("Rect_2x3", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0),
+                new Vector2Int(0, 1), new Vector2Int(1, 1),
+                new Vector2Int(0, 2), new Vector2Int(1, 2)
+            }, ColAmberGold),
+
+            // Corner blocks (2x2, 3x3)
             new ShapeDefinition("Corner_L1", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1)
-            }, new Color(0.7f, 0.35f, 0.95f)), // Tím
+            }, ColBrightViolet),
             new ShapeDefinition("Corner_L2", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(1, 1)
-            }, new Color(0.7f, 0.35f, 0.95f)),
+            }, ColBrightViolet),
             new ShapeDefinition("Corner_L3", new Vector2Int[] {
                 new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(1, 1)
-            }, new Color(0.7f, 0.35f, 0.95f)),
+            }, ColBrightViolet),
             new ShapeDefinition("Corner_L4", new Vector2Int[] {
                 new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(1, 1)
-            }, new Color(0.7f, 0.35f, 0.95f)),
+            }, ColBrightViolet),
 
-            // 7. Khối chữ T
-            new ShapeDefinition("T_Shape", new Vector2Int[] {
+            // Big corner blocks (2x2, 3x3)
+            new ShapeDefinition("BigCorner_L1", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0),
+                new Vector2Int(0, 1), new Vector2Int(0, 2)
+            }, ColAquaMint),
+            new ShapeDefinition("BigCorner_L2", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0),
+                new Vector2Int(2, 1), new Vector2Int(2, 2)
+            }, ColAquaMint),
+            new ShapeDefinition("BigCorner_L3", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2),
+                new Vector2Int(1, 2), new Vector2Int(2, 2)
+            }, ColAquaMint),
+            new ShapeDefinition("BigCorner_L4", new Vector2Int[] {
+                new Vector2Int(2, 0), new Vector2Int(2, 1), new Vector2Int(2, 2),
+                new Vector2Int(0, 2), new Vector2Int(1, 2)
+            }, ColAquaMint),
+
+            // L-shaped blocks (3x3)
+            new ShapeDefinition("Tetris_L_Up", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(0, 2)
+            }, ColSkyBlue),
+            new ShapeDefinition("Tetris_J_Up", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(1, 1), new Vector2Int(1, 2)
+            }, ColSkyBlue),
+            new ShapeDefinition("Tetris_L_Right", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(2, 1)
+            }, ColSkyBlue),
+            new ShapeDefinition("Tetris_J_Left", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(0, 1)
+            }, ColSkyBlue),
+
+            // T-shaped blocks (3x3)
+            new ShapeDefinition("T_Down", new Vector2Int[] {
                 new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(2, 1),
                 new Vector2Int(1, 0)
-            }, new Color(0.95f, 0.25f, 0.65f)) // Hồng
+            }, ColHotPink),
+            new ShapeDefinition("T_Up", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0),
+                new Vector2Int(1, 1)
+            }, ColHotPink),
+            new ShapeDefinition("T_Right", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2),
+                new Vector2Int(1, 1)
+            }, ColHotPink),
+            new ShapeDefinition("T_Left", new Vector2Int[] {
+                new Vector2Int(1, 0), new Vector2Int(1, 1), new Vector2Int(1, 2),
+                new Vector2Int(0, 1)
+            }, ColHotPink),
+
+            // Z-shaped blocks (3x2, 2x3)
+            new ShapeDefinition("Z_Horizontal", new Vector2Int[] {
+                new Vector2Int(0, 1), new Vector2Int(1, 1),
+                new Vector2Int(1, 0), new Vector2Int(2, 0)
+            }, ColCoralOrange),
+            new ShapeDefinition("Z_Vertical", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(0, 1),
+                new Vector2Int(1, 1), new Vector2Int(1, 2)
+            }, ColCoralOrange),
+            new ShapeDefinition("S_Horizontal", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 0),
+                new Vector2Int(1, 1), new Vector2Int(2, 1)
+            }, ColLimeGreen),
+            new ShapeDefinition("S_Vertical", new Vector2Int[] {
+                new Vector2Int(1, 0), new Vector2Int(1, 1),
+                new Vector2Int(0, 1), new Vector2Int(0, 2)
+            }, ColLimeGreen),
+
+            // Diagonal blocks (2x2, 3x3)
+            new ShapeDefinition("Diagonal_L1", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 1)
+            }, ColMagentaPurple),
+            new ShapeDefinition("Diagonal_L2", new Vector2Int[] {
+                new Vector2Int(1, 0), new Vector2Int(0, 1)
+            }, ColMagentaPurple),
+            new ShapeDefinition("Diagonal_L3", new Vector2Int[] {
+                new Vector2Int(0, 0), new Vector2Int(1, 1), new Vector2Int(2, 2)
+            }, ColMagentaPurple),
+            new ShapeDefinition("Diagonal_L4", new Vector2Int[] {
+                new Vector2Int(2, 0), new Vector2Int(1, 1), new Vector2Int(0, 2)
+            }, ColMagentaPurple),
         };
     }
 }
