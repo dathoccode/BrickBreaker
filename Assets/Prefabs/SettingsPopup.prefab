@@ -786,6 +786,7 @@ GameObject:
   - component: {fileID: 7168411010299438573}
   - component: {fileID: 7715180891684882745}
   - component: {fileID: 6052475418955066124}
+  - component: {fileID: 5500000000000000003}
   m_Layer: 0
   m_Name: SettingsPopup
   m_TagString: Untagged
@@ -851,6 +852,23 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &5500000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2210887171102161453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 198b7ba7e79d30a47a65d436741758d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlockClash.UI.SettingsPopupUI
+  volumeSlider: {fileID: 432285017688298847}
+  volumeValueText: {fileID: 6414273029401822996}
+  soundToggle: {fileID: 954591612660969866}
+  playerNameInput: {fileID: 5116293363804706841}
+  closeSettingsButton: {fileID: 2155528689112685715}
 --- !u!1 &2398107495261549878
 GameObject:
   m_ObjectHideFlags: 0

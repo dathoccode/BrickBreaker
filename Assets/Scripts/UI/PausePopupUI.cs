@@ -1,0 +1,107 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+using BlockClash.Audio;
+
+namespace BlockClash.UI
+{
+    public class PausePopupUI : MonoBehaviour
+    {
+        [Header("Pause Popup Buttons")]
+        [SerializeField] private Button resumeButton;
+        [SerializeField] private Button openSettingsButton;
+        [SerializeField] private Button backToMenuButton;
+
+        [Header("Navigation")]
+        [SerializeField] private string menuSceneName = "MainMenu";
+
+        public bool IsOpen => gameObject.activeInHierarchy;
+
+        private void Awake()
+        {
+            BindButtons();
+        }
+
+        private void OnDestroy()
+        {
+            if (resumeButton != null) resumeButton.onClick.RemoveListener(OnResumeButtonClicked);
+            if (openSettingsButton != null) openSettingsButton.onClick.RemoveListener(OnOpenSettingsClicked);
+            if (backToMenuButton != null) backToMenuButton.onClick.RemoveListener(OnBackToMenuClicked);
+        }
+
+        private void BindButtons()
+        {
+            if (resumeButton != null)
+            {
+                resumeButton.onClick.RemoveListener(OnResumeButtonClicked);
+                resumeButton.onClick.AddListener(OnResumeButtonClicked);
+            }
+
+            if (openSettingsButton != null)
+            {
+                openSettingsButton.onClick.RemoveListener(OnOpenSettingsClicked);
+                openSettingsButton.onClick.AddListener(OnOpenSettingsClicked);
+            }
+
+            if (backToMenuButton != null)
+            {
+                backToMenuButton.onClick.RemoveListener(OnBackToMenuClicked);
+                backToMenuButton.onClick.AddListener(OnBackToMenuClicked);
+            }
+        }
+
+        public void Show()
+        {
+            Time.timeScale = 0f;
+            transform.SetAsLastSibling();
+            gameObject.SetActive(true);
+        }
+
+        public void Hide()
+        {
+            Time.timeScale = 1f;
+            gameObject.SetActive(false);
+        }
+
+        public void OnResumeButtonClicked()
+        {
+            PlayClick();
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.CloseSettingsPopup();
+            }
+
+            Hide();
+        }
+
+        public void OnOpenSettingsClicked()
+        {
+            PlayClick();
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.OpenSettingsPopup();
+            }
+        }
+
+        public void OnBackToMenuClicked()
+        {
+            PlayClick();
+            Time.timeScale = 1f;
+
+            if (!string.IsNullOrEmpty(menuSceneName))
+            {
+                SceneManager.LoadScene(menuSceneName);
+            }
+        }
+
+        private void PlayClick()
+        {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
+        }
+    }
+}

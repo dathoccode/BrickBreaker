@@ -177,7 +177,7 @@ namespace BlockClash.UI
             if (AudioManager.Instance != null) AudioManager.Instance.PlayButtonClick();
             if (resultPanel != null) resultPanel.SetActive(false);
 
-            if (GridManager.Instance != null) GridManager.Instance.GenerateGrid();
+            if (GridManager.Instance != null) GridManager.Instance.ResetGrid();
             if (ScoreManager.Instance != null) ScoreManager.Instance.ResetScore();
             if (ShapeSpawner.Instance != null) ShapeSpawner.Instance.ResetGame();
 
