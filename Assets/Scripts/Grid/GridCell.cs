@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace BlockClash.Core
 {
@@ -8,10 +9,10 @@ namespace BlockClash.Core
         public int Y { get; private set; }
         public bool IsOccupied { get; private set; }
 
-        [Header("Renderers")]
-        [SerializeField] private SpriteRenderer backgroundRenderer;
-        [SerializeField] private SpriteRenderer blockRenderer;
+        [Header("Cell Visuals")]
+        [SerializeField] private Image cellImage;
 
+        private Sprite defaultSprite;
         private Color defaultBgColor;
 
         public void Init(int x, int y, Sprite bgSprite, Color bgColor)
@@ -21,81 +22,69 @@ namespace BlockClash.Core
             IsOccupied = false;
             defaultBgColor = bgColor;
 
-            if (backgroundRenderer == null)
+            if (cellImage == null)
             {
-                backgroundRenderer = GetComponent<SpriteRenderer>();
-                if (backgroundRenderer == null)
+                cellImage = GetComponent<Image>();
+            }
+
+            if (cellImage != null)
+            {
+                if (bgSprite != null)
                 {
-                    backgroundRenderer = gameObject.AddComponent<SpriteRenderer>();
+                    cellImage.sprite = bgSprite;
                 }
+                defaultSprite = cellImage.sprite;
+                cellImage.color = defaultBgColor;
+                return;
             }
-
-            backgroundRenderer.sprite = bgSprite;
-            backgroundRenderer.color = bgColor;
-            backgroundRenderer.sortingOrder = 0;
-
-            if (blockRenderer == null)
-            {
-                GameObject blockObj = new GameObject("BlockView");
-                blockObj.transform.SetParent(transform);
-                blockObj.transform.localPosition = Vector3.zero;
-                blockObj.transform.localScale = Vector3.one;
-
-                blockRenderer = blockObj.AddComponent<SpriteRenderer>();
-                blockRenderer.sortingOrder = 2;
-            }
-
-            blockRenderer.sprite = null;
-            blockRenderer.enabled = false;
         }
 
         public void SetOccupied(Sprite blockSprite, Color color)
         {
             IsOccupied = true;
-            if (blockRenderer != null)
-            {
-                blockRenderer.sprite = blockSprite;
-                blockRenderer.color = color;
-                blockRenderer.enabled = true;
 
-                // Căn chỉnh tỉ lệ để khối gạch vừa vặn 100% với ô nền
-                if (backgroundRenderer != null && backgroundRenderer.sprite != null && blockSprite != null)
+            if (cellImage != null)
+            {
+                if (blockSprite != null)
                 {
-                    float bgSize = backgroundRenderer.sprite.bounds.size.x;
-                    float blockSize = blockSprite.bounds.size.x;
-                    if (blockSize > 0f)
-                    {
-                        float scaleFactor = bgSize / blockSize;
-                        blockRenderer.transform.localScale = Vector3.one * scaleFactor;
-                    }
+                    cellImage.sprite = blockSprite;
                 }
+                cellImage.color = color;
+                return;
             }
         }
 
         public void Clear()
         {
             IsOccupied = false;
-            if (blockRenderer != null)
+
+            if (cellImage != null)
             {
-                blockRenderer.sprite = null;
-                blockRenderer.enabled = false;
+                cellImage.sprite = defaultSprite;
+                cellImage.color = defaultBgColor;
+                return;
             }
-            ResetHighlight();
         }
 
         public void SetHighlight(Color highlightColor)
         {
-            if (backgroundRenderer != null && !IsOccupied)
+            if (IsOccupied) return;
+
+            if (cellImage != null)
             {
-                backgroundRenderer.color = highlightColor;
+                cellImage.color = highlightColor;
+                return;
             }
         }
 
         public void ResetHighlight()
         {
-            if (backgroundRenderer != null)
+            if (IsOccupied) return;
+
+            if (cellImage != null)
             {
-                backgroundRenderer.color = defaultBgColor;
+                cellImage.color = defaultBgColor;
+                return;
             }
         }
     }

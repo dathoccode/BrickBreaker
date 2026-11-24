@@ -1,34 +1,31 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using BlockClash.Manager;
 
 namespace BlockClash.Shapes
 {
-    [RequireComponent(typeof(BoxCollider2D))]
+    [RequireComponent(typeof(RectTransform))]
     public class DraggableShape : MonoBehaviour
     {
         [Header("Drag Feel Settings")]
-        [Tooltip("Tỷ lệ thu nhỏ khi nằm ở khay chứa phía dưới")]
         [SerializeField] private float shelfScale = 0.55f;
-        [Tooltip("Độ lệch Y khi kéo (để ngón tay không che mất khối gạch)")]
-        [SerializeField] private float dragYOffset = 1.3f;
-        [Tooltip("Tốc độ quay về khay khi thả trượt vị trí")]
+        [SerializeField] private float dragYOffset = 220f;
         [SerializeField] private float returnSpeed = 18f;
 
         private static DraggableShape activeDraggingShape;
 
         private ShapeDefinition shapeDef;
-        private Vector3 slotPosition;
+        private RectTransform rectTransform;
+        private RectTransform slotRect;
+        private Canvas parentCanvas;
         private bool isDragging;
         private bool isReturningToSlot;
         private Vector2 shapeCenterOffset;
-        private Vector2 touchHitboxHalfSize;
-        private BoxCollider2D boxCollider;
-        private readonly List<SpriteRenderer> blockRenderers = new List<SpriteRenderer>(9);
-        private Camera mainCamera;
+        private readonly List<Image> blockImages = new List<Image>(9);
         private float activeShelfScale = 0.55f;
         private Vector3 targetScaleVector;
 
@@ -37,12 +34,27 @@ namespace BlockClash.Shapes
 
         public event Action<DraggableShape> OnShapePlaced;
 
-        public void Init(ShapeDefinition definition, int slotIndex, Vector3 slotPos, Sprite defaultSprite, Vector2 slotHitboxSize = default)
+        public void Init(ShapeDefinition definition, int slotIndex, RectTransform slotTransform, Sprite defaultSprite)
         {
             shapeDef = definition;
             SlotIndex = slotIndex;
-            slotPosition = slotPos;
-            transform.position = slotPos;
+            slotRect = slotTransform;
+
+            if (rectTransform == null)
+            {
+                rectTransform = GetComponent<RectTransform>();
+            }
+
+            if (parentCanvas == null)
+            {
+                parentCanvas = GetComponentInParent<Canvas>();
+            }
+
+            rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            rectTransform.anchoredPosition = Vector2.zero;
+
             isDragging = false;
             isReturningToSlot = false;
             if (activeDraggingShape == this)
@@ -52,22 +64,10 @@ namespace BlockClash.Shapes
 
             activeShelfScale = shelfScale;
 
-            if (boxCollider == null)
-            {
-                boxCollider = GetComponent<BoxCollider2D>();
-                // Tắt BoxCollider2D để tránh chi phí đồng bộ Physics2D mỗi FixedUpdate; dùng kiểm tra tọa độ toán học trực tiếp
-                if (boxCollider != null) boxCollider.enabled = false;
-            }
-
-            if (mainCamera == null)
-            {
-                mainCamera = Camera.main;
-            }
-
             Sprite activeSprite = definition.blockSprite != null ? definition.blockSprite : defaultSprite;
-            BuildShapeVisuals(activeSprite, slotHitboxSize);
+            BuildShapeVisuals(activeSprite);
             targetScaleVector = Vector3.one * activeShelfScale;
-            transform.localScale = targetScaleVector;
+            rectTransform.localScale = targetScaleVector;
         }
 
         private void OnEnable()
@@ -86,14 +86,14 @@ namespace BlockClash.Shapes
             isReturningToSlot = false;
         }
 
-        private void BuildShapeVisuals(Sprite sprite, Vector2 slotHitboxSize)
+        private void BuildShapeVisuals(Sprite sprite)
         {
             if (shapeDef == null || shapeDef.offsets == null) return;
 
-            float stepSize = GridManager.Instance != null ? GridManager.Instance.StepSize : 0.62f;
-            float cellSize = GridManager.Instance != null ? GridManager.Instance.CellSize : 0.58f;
+            float stepSize = GridManager.Instance != null ? GridManager.Instance.StepSize : 125f;
+            float cellSize = GridManager.Instance != null ? GridManager.Instance.CellSize : 125f;
 
-            // Tính toán tâm hình học của khối để căn giữa điểm chạm
+            // Tính toán tâm hình học của khối để căn giữa điểm chạm và căn giữa trong Slot
             int minX = int.MaxValue, maxX = int.MinValue;
             int minY = int.MaxValue, maxY = int.MinValue;
 
@@ -111,7 +111,7 @@ namespace BlockClash.Shapes
             int spanY = maxY - minY + 1;
             int maxSpan = Mathf.Max(spanX, spanY);
 
-            // Tự động thu gọn tỉ lệ hiển thị trên khay đối với khối 4-5 ô để không tràn sang khay bên cạnh
+            // Tự động thu gọn tỉ lệ hiển thị trên Slot đối với khối 4-5 ô để không tràn sang Slot bên cạnh
             if (maxSpan >= 5)
             {
                 activeShelfScale = shelfScale * 0.68f;
@@ -125,59 +125,58 @@ namespace BlockClash.Shapes
                 activeShelfScale = shelfScale;
             }
 
+            if (slotRect != null && slotRect.rect.width > 10f && slotRect.rect.height > 10f)
+            {
+                float maxFitW = (slotRect.rect.width * 0.88f) / (spanX * stepSize);
+                float maxFitH = (slotRect.rect.height * 0.88f) / (spanY * stepSize);
+                activeShelfScale = Mathf.Min(activeShelfScale, maxFitW, maxFitH);
+            }
+
             shapeCenterOffset = new Vector2(
                 (minX + maxX) * 0.5f * stepSize,
                 (minY + maxY) * 0.5f * stepSize
             );
 
-            float spriteWidth = (sprite != null && sprite.bounds.size.x > 0f) ? sprite.bounds.size.x : 1f;
-            Vector3 blockScaleVec = Vector3.one * (cellSize / spriteWidth);
+            rectTransform.sizeDelta = new Vector2(spanX * stepSize, spanY * stepSize);
 
-            // Tái sử dụng (Object Pooling) các SpriteRenderer con thay vì tạo mới GameObject mỗi lượt
-            while (blockRenderers.Count < offsets.Length)
+            // Tái sử dụng (Object Pooling) các UI Image con thay vì tạo mới GameObject mỗi lượt
+            while (blockImages.Count < offsets.Length)
             {
-                int idx = blockRenderers.Count;
-                GameObject blockObj = new GameObject($"Block_{idx}");
-                blockObj.transform.SetParent(transform, false);
-                SpriteRenderer sr = blockObj.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = 10; // Luôn nổi lên trên bàn cờ khi kéo
-                blockRenderers.Add(sr);
+                int idx = blockImages.Count;
+                GameObject blockObj = new GameObject($"Block_{idx}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                blockObj.transform.SetParent(rectTransform, false);
+                Image img = blockObj.GetComponent<Image>();
+                img.raycastTarget = false;
+                blockImages.Add(img);
             }
 
-            for (int i = 0; i < blockRenderers.Count; i++)
+            Vector2 blockSizeVec = new Vector2(cellSize, cellSize);
+
+            for (int i = 0; i < blockImages.Count; i++)
             {
-                SpriteRenderer sr = blockRenderers[i];
+                Image img = blockImages[i];
                 if (i < offsets.Length)
                 {
                     Vector2Int offset = offsets[i];
-                    Transform tr = sr.transform;
-                    tr.localPosition = new Vector3(
+                    RectTransform blockRect = img.rectTransform;
+                    blockRect.anchorMin = new Vector2(0.5f, 0.5f);
+                    blockRect.anchorMax = new Vector2(0.5f, 0.5f);
+                    blockRect.pivot = new Vector2(0.5f, 0.5f);
+                    blockRect.sizeDelta = blockSizeVec;
+                    blockRect.anchoredPosition = new Vector2(
                         offset.x * stepSize - shapeCenterOffset.x,
-                        offset.y * stepSize - shapeCenterOffset.y,
-                        0f
+                        offset.y * stepSize - shapeCenterOffset.y
                     );
-                    tr.localScale = blockScaleVec;
+                    blockRect.localScale = Vector3.one;
 
-                    sr.sprite = sprite;
-                    sr.color = shapeDef.blockColor;
-                    sr.enabled = true;
+                    img.sprite = sprite;
+                    img.color = shapeDef.blockColor;
+                    img.enabled = true;
                 }
                 else
                 {
-                    sr.enabled = false;
+                    img.enabled = false;
                 }
-            }
-
-            // Thiết lập vùng chạm toán học (World-space AABB) cực nhạy, không phụ thuộc Physics2D
-            if (slotHitboxSize.x > 0f && slotHitboxSize.y > 0f)
-            {
-                touchHitboxHalfSize = slotHitboxSize * 0.5f;
-            }
-            else
-            {
-                float totalW = spanX * stepSize * activeShelfScale;
-                float totalH = spanY * stepSize * activeShelfScale;
-                touchHitboxHalfSize = new Vector2(totalW * 0.5f, totalH * 0.5f);
             }
         }
 
@@ -188,13 +187,13 @@ namespace BlockClash.Shapes
             if (!isDragging && isReturningToSlot)
             {
                 float t = Mathf.Clamp01(Time.deltaTime * returnSpeed);
-                transform.position = Vector3.Lerp(transform.position, slotPosition, t);
-                transform.localScale = Vector3.Lerp(transform.localScale, targetScaleVector, t);
+                rectTransform.anchoredPosition = Vector2.Lerp(rectTransform.anchoredPosition, Vector2.zero, t);
+                rectTransform.localScale = Vector3.Lerp(rectTransform.localScale, targetScaleVector, t);
 
-                if ((transform.position - slotPosition).sqrMagnitude < 0.0001f)
+                if (rectTransform.anchoredPosition.sqrMagnitude < 0.25f)
                 {
-                    transform.position = slotPosition;
-                    transform.localScale = targetScaleVector;
+                    rectTransform.anchoredPosition = Vector2.zero;
+                    rectTransform.localScale = targetScaleVector;
                     isReturningToSlot = false;
                 }
             }
@@ -205,9 +204,9 @@ namespace BlockClash.Shapes
             // Lấy mẫu vị trí cảm ứng lần cuối ngay trước khi GPU vẽ khung hình để giảm tối đa độ trễ kéo thả
             if (!isDragging || Time.timeScale == 0f) return;
 
-            if (TryReadPointerPosition(out Vector2 screenPos) && TryScreenToWorld(screenPos, out Vector3 worldPos))
+            if (TryReadPointerPosition(out Vector2 screenPos))
             {
-                transform.position = new Vector3(worldPos.x, worldPos.y + dragYOffset, 0f);
+                UpdateDraggedAnchoredPosition(screenPos);
             }
         }
 
@@ -224,7 +223,6 @@ namespace BlockClash.Shapes
                 return;
             }
 
-            // Nếu một khối khác đang được kéo thì bỏ qua ngay, không tốn chi phí tính toán
             if (activeDraggingShape != null && activeDraggingShape != this)
             {
                 return;
@@ -240,35 +238,29 @@ namespace BlockClash.Shapes
                 return;
             }
 
-            if (!TryScreenToWorld(screenPos, out Vector3 worldPos))
-            {
-                return;
-            }
-
             if (wasPressed && !isDragging)
             {
-                if (IsPointOverSlot(worldPos))
+                if (IsPointOverSlot(screenPos))
                 {
-                    StartDrag(worldPos);
+                    StartDrag(screenPos);
                 }
             }
             else if (isDragging)
             {
                 if (wasReleased || !isPressed)
                 {
-                    ContinueDrag(worldPos);
+                    ContinueDrag(screenPos);
                     EndDrag();
                 }
                 else
                 {
-                    ContinueDrag(worldPos);
+                    ContinueDrag(screenPos);
                 }
             }
         }
 
         private static bool TryGetPointerState(out Vector2 screenPos, out bool wasPressed, out bool isPressed, out bool wasReleased)
         {
-            // Ưu tiên đọc trực tiếp từ Touchscreen trên điện thoại để bỏ qua lớp trung gian Pointer ảo
             Touchscreen touchscreen = Touchscreen.current;
             if (touchscreen != null)
             {
@@ -321,43 +313,68 @@ namespace BlockClash.Shapes
             return false;
         }
 
-        private bool TryScreenToWorld(Vector2 screenPos, out Vector3 worldPos)
+        private Camera GetCanvasCamera()
         {
-            if (mainCamera == null) mainCamera = Camera.main;
-            if (mainCamera == null)
+            if (parentCanvas == null)
             {
-                worldPos = default;
-                return false;
+                parentCanvas = GetComponentInParent<Canvas>();
             }
 
-            worldPos = mainCamera.ScreenToWorldPoint(new Vector3(screenPos.x, screenPos.y, -mainCamera.transform.position.z));
-            worldPos.z = 0f;
-            return true;
-        }
-
-        private bool IsPointOverSlot(Vector3 worldPos)
-        {
-            // Kiểm tra đồng thời quanh vị trí khay gốc và vị trí hiện tại của khối (nếu đang bay về khay)
-            if (Mathf.Abs(worldPos.x - slotPosition.x) <= touchHitboxHalfSize.x &&
-                Mathf.Abs(worldPos.y - slotPosition.y) <= touchHitboxHalfSize.y)
+            if (parentCanvas != null && parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
             {
-                return true;
+                return parentCanvas.worldCamera != null ? parentCanvas.worldCamera : Camera.main;
             }
 
-            Vector3 currentPos = transform.position;
-            return Mathf.Abs(worldPos.x - currentPos.x) <= touchHitboxHalfSize.x &&
-                   Mathf.Abs(worldPos.y - currentPos.y) <= touchHitboxHalfSize.y;
+            return null;
         }
 
-        private void StartDrag(Vector3 touchWorldPos)
+        private bool IsPointOverSlot(Vector2 screenPos)
+        {
+            Camera uiCam = GetCanvasCamera();
+            if (slotRect != null && slotRect.rect.width > 1f && slotRect.rect.height > 1f)
+            {
+                if (RectTransformUtility.RectangleContainsScreenPoint(slotRect, screenPos, uiCam))
+                {
+                    return true;
+                }
+            }
+
+            return RectTransformUtility.RectangleContainsScreenPoint(rectTransform, screenPos, uiCam);
+        }
+
+        private float GetEffectiveDragYOffset()
+        {
+            if (dragYOffset > 0f && dragYOffset < 10f)
+            {
+                float cellSize = GridManager.Instance != null ? GridManager.Instance.CellSize : 125f;
+                return dragYOffset * cellSize * 1.4f;
+            }
+            return dragYOffset;
+        }
+
+        private void UpdateDraggedAnchoredPosition(Vector2 screenPos)
+        {
+            if (slotRect == null) return;
+
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(slotRect, screenPos, GetCanvasCamera(), out Vector2 localPoint))
+            {
+                rectTransform.anchoredPosition = new Vector2(localPoint.x, localPoint.y + GetEffectiveDragYOffset());
+            }
+        }
+
+        private Vector3 GetAnchorBlockWorldPosition()
+        {
+            return rectTransform.TransformPoint(new Vector3(-shapeCenterOffset.x, -shapeCenterOffset.y, 0f));
+        }
+
+        private void StartDrag(Vector2 screenPos)
         {
             isDragging = true;
             isReturningToSlot = false;
             activeDraggingShape = this;
-            transform.localScale = Vector3.one;
+            rectTransform.localScale = Vector3.one;
 
-            // Cập nhật vị trí và highlight ngay trong frame đầu tiên chạm tay (0-frame delay)
-            ContinueDrag(touchWorldPos);
+            ContinueDrag(screenPos);
 
             if (BlockClash.Audio.AudioManager.Instance != null)
             {
@@ -365,19 +382,14 @@ namespace BlockClash.Shapes
             }
         }
 
-        private void ContinueDrag(Vector3 touchWorldPos)
+        private void ContinueDrag(Vector2 screenPos)
         {
-            transform.position = new Vector3(touchWorldPos.x, touchWorldPos.y + dragYOffset, 0f);
+            UpdateDraggedAnchoredPosition(screenPos);
 
             GridManager grid = GridManager.Instance;
             if (grid == null) return;
 
-            // Tính vị trí gốc (0,0) của khối trên lưới bàn cờ
-            Vector3 anchorWorldPos = new Vector3(
-                transform.position.x - shapeCenterOffset.x,
-                transform.position.y - shapeCenterOffset.y,
-                0f
-            );
+            Vector3 anchorWorldPos = GetAnchorBlockWorldPosition();
             Vector2Int gridPos = grid.WorldToGrid(anchorWorldPos);
 
             bool canPlace = grid.CanPlaceShape(shapeDef.offsets, gridPos.x, gridPos.y);
@@ -397,14 +409,10 @@ namespace BlockClash.Shapes
             {
                 grid.ClearAllHighlights();
 
-                Vector3 anchorWorldPos = new Vector3(
-                    transform.position.x - shapeCenterOffset.x,
-                    transform.position.y - shapeCenterOffset.y,
-                    0f
-                );
+                Vector3 anchorWorldPos = GetAnchorBlockWorldPosition();
                 Vector2Int gridPos = grid.WorldToGrid(anchorWorldPos);
 
-                Sprite activeSprite = blockRenderers.Count > 0 ? blockRenderers[0].sprite : null;
+                Sprite activeSprite = blockImages.Count > 0 ? blockImages[0].sprite : null;
 
                 if (grid.PlaceShape(shapeDef.offsets, gridPos.x, gridPos.y, activeSprite, shapeDef.blockColor))
                 {
@@ -414,7 +422,6 @@ namespace BlockClash.Shapes
                 }
             }
 
-            // Nếu không đặt được, kích hoạt trạng thái bay mượt về khay
             isReturningToSlot = true;
         }
 

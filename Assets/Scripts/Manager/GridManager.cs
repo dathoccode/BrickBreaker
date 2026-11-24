@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using BlockClash.Core;
 
 namespace BlockClash.Manager
@@ -12,31 +13,22 @@ namespace BlockClash.Manager
         public const int Width = 8;
         public const int Height = 8;
 
-        [Header("Responsive Settings")]
-        [SerializeField] private bool autoFitToScreen = true;
-        [Range(0.6f, 0.95f)]
-        [SerializeField] private float screenWidthPercentage = 0.88f;
-        [Range(0.01f, 0.2f)]
-        [SerializeField] private float spacingRatio = 0.08f;
-
-        [Header("Top anchoring")]
-        [SerializeField] private bool anchorToTop = true;
-        [SerializeField] private float topPadding = 1.3f;
-        [SerializeField] private Vector2 manualGridCenter = new Vector2(0f, 1.4f);
+        [Header("Pre-built Scene Objects")]
+        [SerializeField] private Transform gridContainer;
+        [SerializeField] private GridCell[] gridCells = new GridCell[Width * Height];
 
         [Header("Cell Visuals")]
         [SerializeField] private Sprite cellBackgroundSprite;
-        [SerializeField] private Color emptyCellColor = new Color(0.18f, 0.18f, 0.24f, 0.9f);
-        [SerializeField] private Color highlightValidColor = new Color(0.35f, 0.65f, 0.35f, 0.9f);
+        [SerializeField] private Color emptyCellColor = new Color(0.18f, 0.18f, 0.24f, 1f);
+        [SerializeField] private Color highlightValidColor = new Color(0.35f, 0.65f, 0.35f, 1f);
 
         private float currentCellSize = 0.58f;
         private float currentCellSpacing = 0.046f;
+        private float stepX = 0.626f;
+        private float stepY = 0.626f;
         private Vector2 calculatedGridCenter;
         private Vector2 cachedGridOrigin;
         private readonly GridCell[,] cells = new GridCell[Width, Height];
-        private Transform gridParent;
-        private bool isGridReady = false;
-        private static Sprite cachedDefaultSquareSprite;
 
         // Bộ đệm tái sử dụng khi kiểm tra ăn hàng/cột để tránh cấp phát GC mỗi lượt
         private readonly List<int> fullRowsBuffer = new List<int>(Height);
@@ -49,7 +41,6 @@ namespace BlockClash.Manager
 
         public float CellSize => currentCellSize;
         public float StepSize => currentCellSize + currentCellSpacing;
-        public bool IsGridReady => isGridReady;
 
         public event Action<int> OnLinesCleared;
         public event Action<int> OnTurnCompleted;
@@ -69,164 +60,147 @@ namespace BlockClash.Manager
             int refreshRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
             Application.targetFrameRate = Mathf.Clamp(refreshRate > 0 ? refreshRate : 60, 60, 120);
 
-            // Khởi tạo bàn cờ ngay trong Awake() để tránh Race Condition với ShapeSpawner.Start()
-            CalculateDimensionsAndPosition();
-            GenerateGrid();
+            InitializeGrid();
         }
 
-        public void CalculateDimensionsAndPosition()
+        private void Start()
         {
-            Camera cam = Camera.main;
-            if (cam != null && cam.orthographic)
-            {
-                if (autoFitToScreen)
-                {
-                    float screenWorldWidth = cam.orthographicSize * 2f * cam.aspect;
-                    float targetGridWidth = screenWorldWidth * screenWidthPercentage;
-
-                    float factor = Width + (Width - 1) * spacingRatio;
-                    currentCellSize = targetGridWidth / factor;
-                    currentCellSpacing = currentCellSize * spacingRatio;
-                }
-
-                if (anchorToTop)
-                {
-                    float topOfScreen = cam.transform.position.y + cam.orthographicSize;
-                    float totalGridHeight = (Height - 1) * StepSize;
-                    float gridCenterY = (topOfScreen - topPadding) - (totalGridHeight * 0.5f);
-                    calculatedGridCenter = new Vector2(0f, gridCenterY);
-                }
-                else
-                {
-                    calculatedGridCenter = manualGridCenter;
-                }
-            }
-            else
-            {
-                calculatedGridCenter = manualGridCenter;
-            }
-
-            UpdateCachedGridOrigin();
+            UpdateMetricsFromSceneCells();
         }
 
-        private void UpdateCachedGridOrigin()
+        [ContextMenu("Bind Existing Children")]
+        public void BindExistingChildren()
         {
-            float totalWidth = (Width - 1) * StepSize;
-            float totalHeight = (Height - 1) * StepSize;
-            cachedGridOrigin = new Vector2(
-                calculatedGridCenter.x - totalWidth * 0.5f,
-                calculatedGridCenter.y - totalHeight * 0.5f
-            );
+            if (gridContainer == null) return;
+
+            gridCells = new GridCell[Width * Height];
+            int index = 0;
+            for (int i = 0; i < gridContainer.childCount && index < Width * Height; i++)
+            {
+                GridCell cell = gridContainer.GetChild(i).GetComponent<GridCell>();
+                if (cell != null)
+                {
+                    gridCells[index++] = cell;
+                }
+            }
         }
 
-        public void GenerateGrid()
+        private void InitializeGrid()
         {
-            UpdateCachedGridOrigin();
-
-            // Tái sử dụng 64 ô cờ đã khởi tạo khi chơi lại (Replay), tránh Destroy & Instantiate 130 SpriteRenderers
-            if (isGridReady && gridParent != null && cells[0, 0] != null)
+            if ((gridCells == null || gridCells.Length != Width * Height || gridCells[0] == null) && gridContainer != null)
             {
-                ClearAllHighlights();
-                for (int x = 0; x < Width; x++)
-                {
-                    for (int y = 0; y < Height; y++)
-                    {
-                        if (cells[x, y] != null)
-                        {
-                            cells[x, y].Clear();
-                        }
-                    }
-                }
-                return;
+                BindExistingChildren();
             }
 
-            if (gridParent != null)
-            {
-                for (int i = gridParent.childCount - 1; i >= 0; i--)
-                {
-                    Destroy(gridParent.GetChild(i).gameObject);
-                }
-            }
-            else
-            {
-                GameObject parentObj = new GameObject("GridContainer");
-                parentObj.transform.SetParent(transform);
-                gridParent = parentObj.transform;
-            }
-
-            Vector2 origin = cachedGridOrigin;
-
-            Sprite activeSprite = cellBackgroundSprite;
-            if (activeSprite == null)
-            {
-                activeSprite = GetOrCreateDefaultSquareSprite();
-            }
-
-            // Đảm bảo màu nền ô cờ và màu highlight đặc 100% (giảm transparent của background)
             emptyCellColor.a = 1f;
             highlightValidColor.a = 1f;
 
-            // Tạo tấm nền khung bàn cờ đặc (Opaque Board Backing) phía sau 64 ô
-            Sprite plateSprite = GetOrCreateDefaultSquareSprite();
-            GameObject boardBgObj = new GameObject("BoardBackgroundPlate");
-            boardBgObj.transform.SetParent(gridParent);
-            boardBgObj.transform.position = new Vector3(calculatedGridCenter.x, calculatedGridCenter.y, 0f);
-            float boardTotalW = Width * StepSize + currentCellSpacing * 2f;
-            float boardTotalH = Height * StepSize + currentCellSpacing * 2f;
-            boardBgObj.transform.localScale = new Vector3(
-                boardTotalW / plateSprite.bounds.size.x,
-                boardTotalH / plateSprite.bounds.size.y,
-                1f
-            );
-            SpriteRenderer plateRenderer = boardBgObj.AddComponent<SpriteRenderer>();
-            plateRenderer.sprite = plateSprite;
-            plateRenderer.color = new Color(0.09f, 0.11f, 0.17f, 1f);
-            plateRenderer.sortingOrder = -2;
+            for (int i = 0; i < Width * Height && i < gridCells.Length; i++)
+            {
+                GridCell cell = gridCells[i];
+                if (cell == null) continue;
 
+                int x = i % Width;
+                int y = (Height - 1) - (i / Width);
+
+                cell.Init(x, y, cellBackgroundSprite, emptyCellColor);
+                cells[x, y] = cell;
+            }
+
+            UpdateMetricsFromSceneCells();
+        }
+
+        public void ResetGrid()
+        {
+            ClearAllHighlights();
             for (int x = 0; x < Width; x++)
             {
                 for (int y = 0; y < Height; y++)
                 {
-                    Vector3 worldPos = new Vector3(
-                        origin.x + x * StepSize,
-                        origin.y + y * StepSize,
-                        0f
-                    );
+                    if (cells[x, y] != null)
+                    {
+                        cells[x, y].Clear();
+                    }
+                }
+            }
+        }
 
-                    GameObject cellObj = new GameObject($"Cell_{x}_{y}");
-                    cellObj.transform.SetParent(gridParent);
-                    cellObj.transform.position = worldPos;
+        private void UpdateMetricsFromSceneCells()
+        {
+            if (gridContainer == null) return;
 
-                    float spriteWidth = activeSprite.bounds.size.x;
-                    float scaleFactor = currentCellSize / (spriteWidth > 0f ? spriteWidth : 1f);
-                    cellObj.transform.localScale = Vector3.one * scaleFactor;
+            GridLayoutGroup gridLayout = gridContainer.GetComponent<GridLayoutGroup>();
+            if (gridLayout != null)
+            {
+                currentCellSize = gridLayout.cellSize.x;
+                currentCellSpacing = gridLayout.spacing.x;
+            }
 
-                    GridCell cell = cellObj.AddComponent<GridCell>();
-                    cell.Init(x, y, activeSprite, emptyCellColor);
+            if (gridContainer is RectTransform containerRect)
+            {
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(containerRect);
+            }
 
-                    cells[x, y] = cell;
+            if (cells[0, 0] == null || cells[Width - 1, 0] == null || cells[0, Height - 1] == null)
+            {
+                return;
+            }
+
+            if (gridLayout == null && cells[0, 0].transform is RectTransform cellRect00 && cells[Width - 1, 0].transform is RectTransform cellRect70)
+            {
+                if (cellRect00.rect.width > 0.01f)
+                {
+                    currentCellSize = cellRect00.rect.width;
+                }
+                float localStepX = Mathf.Abs(cellRect70.anchoredPosition.x - cellRect00.anchoredPosition.x) / (Width - 1);
+                if (localStepX > 0.01f)
+                {
+                    currentCellSpacing = Mathf.Max(0f, localStepX - currentCellSize);
                 }
             }
 
-            isGridReady = true;
+            RefreshWorldGridMetrics();
         }
 
-        private Vector2 GetGridOrigin()
+        private void RefreshWorldGridMetrics()
         {
-            return cachedGridOrigin;
+            if (cells[0, 0] == null || cells[Width - 1, 0] == null || cells[0, Height - 1] == null)
+            {
+                return;
+            }
+
+            Vector3 bottomLeft = cells[0, 0].transform.position;
+            Vector3 bottomRight = cells[Width - 1, 0].transform.position;
+            Vector3 topLeft = cells[0, Height - 1].transform.position;
+
+            cachedGridOrigin = new Vector2(bottomLeft.x, bottomLeft.y);
+            stepX = (bottomRight.x - bottomLeft.x) / (Width - 1);
+            stepY = (topLeft.y - bottomLeft.y) / (Height - 1);
+
+            calculatedGridCenter = new Vector2(
+                cachedGridOrigin.x + (Width - 1) * stepX * 0.5f,
+                cachedGridOrigin.y + (Height - 1) * stepY * 0.5f
+            );
         }
 
         public Vector3 GetWorldPosition(int x, int y)
         {
-            float step = StepSize;
-            return new Vector3(cachedGridOrigin.x + x * step, cachedGridOrigin.y + y * step, 0f);
+            if (IsValidCell(x, y) && cells[x, y] != null)
+            {
+                return cells[x, y].transform.position;
+            }
+            return new Vector3(cachedGridOrigin.x + x * stepX, cachedGridOrigin.y + y * stepY, 0f);
         }
 
         public Vector2Int WorldToGrid(Vector3 worldPosition)
         {
-            float invStep = 1f / StepSize;
-            float relX = (worldPosition.x - cachedGridOrigin.x) * invStep;
-            float relY = (worldPosition.y - cachedGridOrigin.y) * invStep;
+            RefreshWorldGridMetrics();
+
+            float invStepX = Mathf.Abs(stepX) > 0.0001f ? 1f / stepX : 1f / StepSize;
+            float invStepY = Mathf.Abs(stepY) > 0.0001f ? 1f / stepY : 1f / StepSize;
+            float relX = (worldPosition.x - cachedGridOrigin.x) * invStepX;
+            float relY = (worldPosition.y - cachedGridOrigin.y) * invStepY;
 
             return new Vector2Int(Mathf.RoundToInt(relX), Mathf.RoundToInt(relY));
         }
@@ -251,7 +225,6 @@ namespace BlockClash.Manager
         public bool CanPlaceShape(Vector2Int[] offsets, int anchorX, int anchorY)
         {
             if (offsets == null || offsets.Length == 0) return false;
-            if (!isGridReady) return false;
 
             foreach (var offset in offsets)
             {
@@ -288,8 +261,6 @@ namespace BlockClash.Manager
 
         public int CheckAndClearLines()
         {
-            if (!isGridReady) return 0;
-
             fullRowsBuffer.Clear();
             fullColsBuffer.Clear();
 
@@ -348,12 +319,9 @@ namespace BlockClash.Manager
             return totalLinesCleared;
         }
 
-        /// <summary>
-        /// Hiển thị preview vị trí: Đã tối ưu hiệu năng mobile với Cache và Targeted Reset
-        /// </summary>
         public void HighlightShapePreview(Vector2Int[] offsets, int anchorX, int anchorY, bool isValid)
         {
-            if (!isGridReady || offsets == null) return;
+            if (offsets == null) return;
 
             // Bỏ qua nếu vị trí và trạng thái không đổi so với frame trước (tránh repaint 60fps)
             if (lastHighlightAnchor.x == anchorX && lastHighlightAnchor.y == anchorY && lastHighlightValid == isValid)
@@ -410,24 +378,9 @@ namespace BlockClash.Manager
             return false;
         }
 
-        private static Sprite GetOrCreateDefaultSquareSprite()
-        {
-            if (cachedDefaultSquareSprite != null) return cachedDefaultSquareSprite;
-
-            Texture2D texture = new Texture2D(32, 32, TextureFormat.RGBA32, false);
-            Color[] colors = new Color[32 * 32];
-            for (int i = 0; i < colors.Length; i++) colors[i] = Color.white;
-            texture.SetPixels(colors);
-            texture.Apply();
-
-            cachedDefaultSquareSprite = Sprite.Create(texture, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 32);
-            return cachedDefaultSquareSprite;
-        }
-
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = Color.cyan;
-            Vector2 origin = GetGridOrigin();
             float totalW = Width * StepSize;
             float totalH = Height * StepSize;
             Gizmos.DrawWireCube(new Vector3(calculatedGridCenter.x, calculatedGridCenter.y, 0f), new Vector3(totalW, totalH, 0.1f));
