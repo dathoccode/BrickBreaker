@@ -34,7 +34,7 @@ namespace BlockClash.Multiplayer
         [SerializeField] private bool autoStartOnPlay = true;
 
         [Header("Obstacle / Garbage Visuals")]
-        [Tooltip("Sprite viên đá rác (để trống sẽ tự tạo hình vuông xám)")]
+        [Tooltip("Sprite viên đá rác")]
         [SerializeField] private Sprite obstacleBlockSprite;
         [SerializeField] private Color obstacleColor = new Color(0.45f, 0.45f, 0.52f, 1f);
 
@@ -57,7 +57,6 @@ namespace BlockClash.Multiplayer
         private Coroutine matchRoutine;
         private Coroutine botRoutine;
         private readonly List<Vector2Int> emptyCellsBuffer = new List<Vector2Int>(64);
-        private static Sprite cachedObstacleSprite;
 
         private static bool hasRequestedMode = false;
         private static MatchMode requestedMode = MatchMode.Solo;
@@ -85,11 +84,7 @@ namespace BlockClash.Multiplayer
 
             if (obstacleBlockSprite == null)
             {
-                if (cachedObstacleSprite == null)
-                {
-                    cachedObstacleSprite = CreateDefaultObstacleSprite();
-                }
-                obstacleBlockSprite = cachedObstacleSprite;
+                Debug.LogWarning($"[{nameof(MultiplayerBattleManager)}] Thiếu reference 'obstacleBlockSprite' trên {name}!", this);
             }
         }
 
@@ -361,17 +356,6 @@ namespace BlockClash.Multiplayer
         {
             State = newState;
             OnBattleStateChanged?.Invoke(newState);
-        }
-
-        private Sprite CreateDefaultObstacleSprite()
-        {
-            Texture2D texture = new Texture2D(32, 32);
-            Color[] colors = new Color[32 * 32];
-            for (int i = 0; i < colors.Length; i++) colors[i] = Color.white;
-            texture.SetPixels(colors);
-            texture.Apply();
-
-            return Sprite.Create(texture, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 32);
         }
     }
 }

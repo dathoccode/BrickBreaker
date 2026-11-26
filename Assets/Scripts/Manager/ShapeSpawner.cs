@@ -49,9 +49,29 @@ namespace BlockClash.Shapes
 
             shapePool.AddRange(DefaultShapes.Presets);
 
-            if (slotTransforms == null || slotTransforms.Length != SlotCount || slotTransforms[0] == null)
+            if (spawnPanel == null)
             {
-                Debug.LogError( transform.name + ": Slot transforms are not properly assigned.");
+                Debug.LogWarning($"[{nameof(ShapeSpawner)}] Thiếu reference 'spawnPanel' trên {name}!", this);
+            }
+
+            if (defaultBlockSprite == null)
+            {
+                Debug.LogWarning($"[{nameof(ShapeSpawner)}] Thiếu reference 'defaultBlockSprite' trên {name}!", this);
+            }
+
+            if (slotTransforms == null || slotTransforms.Length != SlotCount)
+            {
+                Debug.LogWarning($"[{nameof(ShapeSpawner)}] Mảng 'slotTransforms' trên {name} chưa được gán đủ {SlotCount} slot!", this);
+            }
+            else
+            {
+                for (int i = 0; i < slotTransforms.Length; i++)
+                {
+                    if (slotTransforms[i] == null)
+                    {
+                        Debug.LogWarning($"[{nameof(ShapeSpawner)}] Thiếu reference tại 'slotTransforms[{i}]' trên {name}!", this);
+                    }
+                }
             }
         }
 

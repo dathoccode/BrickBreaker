@@ -7,6 +7,7 @@ using BlockClash.Shapes;
 using BlockClash.Audio;
 using BlockClash.Multiplayer;
 using BlockClash.Ads;
+using UnityEngine.SceneManagement;
 
 namespace BlockClash.UI
 {
@@ -14,10 +15,11 @@ namespace BlockClash.UI
     {
         [Header("Game Over Elements")]
         [SerializeField] private TMP_Text finalScoreText;
-        [SerializeField] private TMP_Text bestScoreText;
+        [SerializeField] private TMP_Text highScoreText;
         [SerializeField] private GameObject newRecordBadge;
         [SerializeField] private Button replayButton;
         [SerializeField] private Button reviveAdButton;
+        [SerializeField] private Button menuButton;
 
         public bool IsOpen => gameObject.activeInHierarchy;
 
@@ -25,7 +27,7 @@ namespace BlockClash.UI
         {
             BindButtons();
             if (finalScoreText != null) finalScoreText.raycastTarget = false;
-            if (bestScoreText != null) bestScoreText.raycastTarget = false;
+            if (highScoreText != null) highScoreText.raycastTarget = false;
         }
 
         private void OnDestroy()
@@ -54,14 +56,20 @@ namespace BlockClash.UI
                 reviveAdButton.onClick.RemoveListener(OnReviveAdButtonClicked);
                 reviveAdButton.onClick.AddListener(OnReviveAdButtonClicked);
             }
+
+            if (menuButton != null)
+            {
+                menuButton.onClick.RemoveListener(OnMenuButtonClicked);
+                menuButton.onClick.AddListener(OnMenuButtonClicked);
+            }
         }
 
         public void Show(int finalScore, int bestScore, bool isNewBest)
         {
             Time.timeScale = 1f;
 
-            if (finalScoreText != null) finalScoreText.text = finalScore.ToString();
-            if (bestScoreText != null) bestScoreText.text = $"BEST: {bestScore}";
+            if (finalScoreText != null) finalScoreText.text = $"Score: {finalScore}";
+            if (highScoreText != null) highScoreText.text = $"High Score: {bestScore}";
 
             if (newRecordBadge != null)
             {
@@ -96,7 +104,7 @@ namespace BlockClash.UI
                 AudioManager.Instance.PlayButtonClick();
             }
 
-            AdManager.Instance.ShowRewardedAd(onRewardEarned: () =>
+            AdMobManager.Instance.ShowRewardedAd(onRewardEarned: () =>
             {
                 Hide();
                 if (ShapeSpawner.Instance != null)
@@ -144,6 +152,18 @@ namespace BlockClash.UI
             {
                 MultiplayerBattleManager.Instance.StartMatch(MultiplayerBattleManager.Instance.CurrentMatchMode);
             }
+        }
+
+        public void OnMenuButtonClicked()
+        {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
+
+            Time.timeScale = 1f;
+
+            SceneManager.LoadScene(GameConstants.Scenes.MainMenu);
         }
     }
 }

@@ -13,9 +13,6 @@ namespace BlockClash.UI
         [SerializeField] private Button openSettingsButton;
         [SerializeField] private Button backToMenuButton;
 
-        [Header("Navigation")]
-        [SerializeField] private string menuSceneName = "MainMenu";
-
         public bool IsOpen => gameObject.activeInHierarchy;
 
         private void Awake()
@@ -96,10 +93,7 @@ namespace BlockClash.UI
                 ShapeSpawner.Instance.SaveCurrentSessionState(syncImmediate: true);
             }
 
-            if (!string.IsNullOrEmpty(menuSceneName))
-            {
-                SceneManager.LoadScene(menuSceneName);
-            }
+            SceneManager.LoadScene(GameConstants.Scenes.MainMenu);
         }
 
         private void PlayClick()

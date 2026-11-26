@@ -68,28 +68,17 @@ namespace BlockClash.Manager
             UpdateMetricsFromSceneCells();
         }
 
-        [ContextMenu("Bind Existing Children")]
-        public void BindExistingChildren()
-        {
-            if (gridContainer == null) return;
-
-            gridCells = new GridCell[Width * Height];
-            int index = 0;
-            for (int i = 0; i < gridContainer.childCount && index < Width * Height; i++)
-            {
-                GridCell cell = gridContainer.GetChild(i).GetComponent<GridCell>();
-                if (cell != null)
-                {
-                    gridCells[index++] = cell;
-                }
-            }
-        }
-
         private void InitializeGrid()
         {
-            if ((gridCells == null || gridCells.Length != Width * Height || gridCells[0] == null) && gridContainer != null)
+            if (gridContainer == null)
             {
-                BindExistingChildren();
+                Debug.LogWarning($"[{nameof(GridManager)}] Thiếu reference 'gridContainer' trên {name}!", this);
+            }
+
+            if (gridCells == null || gridCells.Length != Width * Height)
+            {
+                Debug.LogWarning($"[{nameof(GridManager)}] Mảng 'gridCells' trên {name} chưa được gán đủ {Width * Height} ô!", this);
+                return;
             }
 
             emptyCellColor.a = 1f;
@@ -98,7 +87,11 @@ namespace BlockClash.Manager
             for (int i = 0; i < Width * Height && i < gridCells.Length; i++)
             {
                 GridCell cell = gridCells[i];
-                if (cell == null) continue;
+                if (cell == null)
+                {
+                    Debug.LogWarning($"[{nameof(GridManager)}] Thiếu reference tại 'gridCells[{i}]' trên {name}!", this);
+                    continue;
+                }
 
                 int x = i % Width;
                 int y = (Height - 1) - (i / Width);

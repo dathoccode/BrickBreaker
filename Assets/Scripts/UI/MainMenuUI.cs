@@ -10,11 +10,9 @@ namespace BlockClash.UI
 {
     public class MainMenuUI : MonoBehaviour
     {
-        [Header("Scene Navigation")]
-        [SerializeField] private string gameplaySceneName = "SampleScene";
-
         [Header("Main Menu Buttons")]
         [SerializeField] private Button startSoloButton;
+        [SerializeField] private Button botDuelButton;
         [SerializeField] private Button matchmakingButton;
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button quitButton;
@@ -46,6 +44,9 @@ namespace BlockClash.UI
 
             if (matchmakingButton != null)
                 matchmakingButton.onClick.AddListener(OnMatchmakingClicked);
+
+            if (botDuelButton != null)
+                botDuelButton.onClick.AddListener(OnBotDuelButtonClicked);
 
             if (settingsButton != null)
                 settingsButton.onClick.AddListener(OnOpenSettingsClicked);
@@ -90,6 +91,7 @@ namespace BlockClash.UI
 
             if (startSoloButton != null) startSoloButton.onClick.RemoveListener(OnStartSoloClicked);
             if (matchmakingButton != null) matchmakingButton.onClick.RemoveListener(OnMatchmakingClicked);
+            if (botDuelButton != null) botDuelButton.onClick.RemoveListener(OnMatchmakingClicked);
             if (settingsButton != null) settingsButton.onClick.RemoveListener(OnOpenSettingsClicked);
             if (quitButton != null) quitButton.onClick.RemoveListener(OnQuitClicked);
             if (closeSettingsButton != null) closeSettingsButton.onClick.RemoveListener(OnSaveAndCloseSettingsClicked);
@@ -152,21 +154,40 @@ namespace BlockClash.UI
 
         public void OnStartSoloClicked()
         {
-            PlayClickSound();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
             MultiplayerBattleManager.SetLaunchMode(MatchMode.Solo);
-            SceneManager.LoadScene(gameplaySceneName);
+            SceneManager.LoadScene(GameConstants.Scenes.GameScene);
         }
 
         public void OnMatchmakingClicked()
         {
-            PlayClickSound();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
+            MultiplayerBattleManager.SetLaunchMode(MatchMode.OnlineP2P);
+            SceneManager.LoadScene(GameConstants.Scenes.GameScene);
+        }
+
+        public void OnBotDuelButtonClicked()
+        {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
             MultiplayerBattleManager.SetLaunchMode(MatchMode.BotDuel);
-            SceneManager.LoadScene(gameplaySceneName);
+            SceneManager.LoadScene(GameConstants.Scenes.GameScene);
         }
 
         public void OnOpenSettingsClicked()
         {
-            PlayClickSound();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
             LoadSettingsToUI();
             if (settingsPanel != null)
             {
@@ -176,7 +197,10 @@ namespace BlockClash.UI
 
         public void OnSaveAndCloseSettingsClicked()
         {
-            PlayClickSound();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
 
             if (playerNameInput != null && !string.IsNullOrWhiteSpace(playerNameInput.text))
             {
@@ -222,25 +246,23 @@ namespace BlockClash.UI
                 float currentVol = CloudDataManager.Instance.CurrentPlayer.config != null ? CloudDataManager.Instance.CurrentPlayer.config.sfxVolume : 1.0f;
                 CloudDataManager.Instance.UpdateAudioSettings(currentVol, isMuted);
             }
-            PlayClickSound();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonClick();
+            }
         }
 
         public void OnQuitClicked()
-        {
-            PlayClickSound();
-            Debug.Log("[MainMenuUI] Thoát trò chơi.");
-            Application.Quit();
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#endif
-        }
-
-        private void PlayClickSound()
         {
             if (AudioManager.Instance != null)
             {
                 AudioManager.Instance.PlayButtonClick();
             }
+            Debug.Log("[MainMenuUI] Thoát trò chơi.");
+            Application.Quit();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#endif
         }
     }
 }

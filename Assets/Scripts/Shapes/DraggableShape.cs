@@ -315,14 +315,13 @@ namespace BlockClash.Shapes
 
         private Camera GetCanvasCamera()
         {
-            if (parentCanvas == null)
-            {
-                parentCanvas = GetComponentInParent<Canvas>();
-            }
-
             if (parentCanvas != null && parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
             {
-                return parentCanvas.worldCamera != null ? parentCanvas.worldCamera : Camera.main;
+                if (parentCanvas.worldCamera == null)
+                {
+                    Debug.LogWarning($"[{nameof(DraggableShape)}] Canvas '{parentCanvas.name}' không ở chế độ ScreenSpaceOverlay nhưng chưa gán reference 'worldCamera'!", parentCanvas);
+                }
+                return parentCanvas.worldCamera;
             }
 
             return null;

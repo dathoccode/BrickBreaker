@@ -10,8 +10,6 @@ namespace BlockClash.Cloud
     {
         public static CloudDataManager Instance { get; private set; }
 
-        private const string LocalSaveFileName = "player_cloud_cache.json";
-
         [Header("Cloud Configuration")]
         [SerializeField] private bool enableCloudSync = true;
         [SerializeField] private string customCloudEndpointUrl = "";
@@ -22,7 +20,7 @@ namespace BlockClash.Cloud
         public event Action<PlayerData> OnDataLoaded;
         public event Action<SyncStatus> OnSyncStatusChanged;
 
-        private string LocalSavePath => Path.Combine(Application.persistentDataPath, LocalSaveFileName);
+        private string LocalSavePath => Path.Combine(Application.persistentDataPath, GameConstants.Storage.LocalCacheFileName);
         private bool HasUnsyncedLocalChanges => CurrentPlayer != null && CurrentPlayer.hasUnsyncedChanges;
         private bool lastPullFoundCloudRecord = false;
         private Coroutine debouncedSessionSyncCoroutine;

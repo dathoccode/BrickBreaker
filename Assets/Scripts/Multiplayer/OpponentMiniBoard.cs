@@ -29,12 +29,31 @@ namespace BlockClash.Multiplayer
             }
             Instance = this;
 
-            if ((cellImages == null || cellImages.Length != Width * Height || cellImages[0] == null) && boardContainer != null)
+            ValidateReferences();
+            ClearMiniBoard();
+        }
+
+        private void ValidateReferences()
+        {
+            if (boardContainer == null)
             {
-                BindExistingChildren();
+                Debug.LogWarning($"[{nameof(OpponentMiniBoard)}] Thiếu reference 'boardContainer' trên {name}!", this);
             }
 
-            ClearMiniBoard();
+            if (cellImages == null || cellImages.Length != Width * Height)
+            {
+                Debug.LogWarning($"[{nameof(OpponentMiniBoard)}] Mảng 'cellImages' trên {name} chưa được gán đủ {Width * Height} ô!", this);
+                return;
+            }
+
+            for (int i = 0; i < cellImages.Length; i++)
+            {
+                if (cellImages[i] == null)
+                {
+                    Debug.LogWarning($"[{nameof(OpponentMiniBoard)}] Thiếu reference tại 'cellImages[{i}]' trên {name}!", this);
+                    break;
+                }
+            }
         }
 
         public void UpdateFromBitmask(ulong bitmask)
@@ -59,25 +78,16 @@ namespace BlockClash.Multiplayer
 
         public void SetVisible(bool visible)
         {
-            if (boardContainer != null)
+            if (boardContainer == null)
             {
-                boardContainer.gameObject.SetActive(visible);
+                Debug.LogWarning($"[{nameof(OpponentMiniBoard)}] Không thể đổi trạng thái hiển thị vì thiếu reference 'boardContainer' trên {name}!", this);
+                return;
             }
-        }
 
-        public void BindExistingChildren()
-        {
-            if (boardContainer == null) return;
-
-            cellImages = new Image[Width * Height];
-            int index = 0;
-            for (int i = 0; i < boardContainer.childCount && index < Width * Height; i++)
+            boardContainer.gameObject.SetActive(visible);
+            if (visible)
             {
-                Image img = boardContainer.GetChild(i).GetComponent<Image>();
-                if (img != null)
-                {
-                    cellImages[index++] = img;
-                }
+                LayoutRebuilder.ForceRebuildLayoutImmediate(boardContainer);
             }
         }
     }

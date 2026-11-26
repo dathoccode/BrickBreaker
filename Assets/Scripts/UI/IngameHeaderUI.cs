@@ -17,10 +17,10 @@ namespace BlockClash.UI
         [SerializeField] private TMP_Text comboPopupText;
         [SerializeField] private Button pauseButton;
 
-        [Header("Solo Mode Elements (Để trống nếu là MatchingHeaderPanel)")]
+        [Header("Solo Mode Elements")]
         [SerializeField] private TMP_Text highScoreText;
 
-        [Header("Matching Mode Elements (Để trống nếu là SoloHeaderPanel)")]
+        [Header("Matching Mode Elements")]
         [SerializeField] private TMP_Text opponentNameText;
         [SerializeField] private TMP_Text opponentScoreText;
         [SerializeField] private TMP_Text timerText;
