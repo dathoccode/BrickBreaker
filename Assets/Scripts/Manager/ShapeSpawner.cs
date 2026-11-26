@@ -26,6 +26,7 @@ namespace BlockClash.Shapes
         // pooled shapes for each slot to avoid frequent instantiation (Object pooling)
         private readonly DraggableShape[] pooledSlotShapes = new DraggableShape[SlotCount];
         private readonly List<ShapeDefinition> shapePool = new List<ShapeDefinition>();
+        private readonly ShapeDefinition[] pendingBatchDefs = new ShapeDefinition[SlotCount];
 
         private bool hasUsedRevive = false;
         private bool hasRestoredSession = false;
@@ -94,15 +95,101 @@ namespace BlockClash.Shapes
 
         public void SpawnThreeShapes()
         {
+            if (shapePool.Count == 0) return;
+
+            bool hasAtLeastOnePlaceable = false;
+
             for (int i = 0; i < SlotCount; i++)
             {
-                if (currentShapes[i] == null)
+                ShapeDefinition randomDef = shapePool[UnityEngine.Random.Range(0, shapePool.Count)];
+                pendingBatchDefs[i] = randomDef;
+
+                if (!hasAtLeastOnePlaceable && CanShapeFitOnBoard(randomDef))
                 {
-                    SpawnShapeAtSlot(i);
+                    hasAtLeastOnePlaceable = true;
                 }
             }
 
+            // Nếu cả 3 khối ngẫu nhiên đều không đặt vừa bàn cờ hiện tại,
+            // thay thế ngẫu nhiên 1 slot bằng các khối chưa từng được thử trong lượt này cho đến khi tìm được khối đặt vừa
+            if (!hasAtLeastOnePlaceable)
+            {
+                ShapeDefinition placeableDef = GetRandomUntriedPlaceableShape();
+                if (placeableDef != null)
+                {
+                    int targetSlot = UnityEngine.Random.Range(0, SlotCount);
+                    pendingBatchDefs[targetSlot] = placeableDef;
+                }
+            }
+
+            for (int i = 0; i < SlotCount; i++)
+            {
+                SpawnShapeAtSlot(i, pendingBatchDefs[i]);
+                pendingBatchDefs[i] = null;
+            }
+
             CheckGameOver();
+        }
+
+        private ShapeDefinition GetRandomUntriedPlaceableShape()
+        {
+            int remaining = shapePool.Count;
+
+            // Loại trừ trước 3 khối vừa bốc ở lượt này nhưng không đặt vừa (đẩy về cuối danh sách)
+            for (int i = 0; i < SlotCount; i++)
+            {
+                ShapeDefinition triedDef = pendingBatchDefs[i];
+                if (triedDef == null) continue;
+
+                for (int j = 0; j < remaining; j++)
+                {
+                    if (shapePool[j] == triedDef)
+                    {
+                        remaining--;
+                        shapePool[j] = shapePool[remaining];
+                        shapePool[remaining] = triedDef;
+                        break;
+                    }
+                }
+            }
+
+            // Bốc ngẫu nhiên không hoàn lại (Partial Fisher-Yates) từ các khối chưa thử và thoát sớm ngay khi có 1 khối đặt vừa
+            while (remaining > 0)
+            {
+                int pickIndex = UnityEngine.Random.Range(0, remaining);
+                ShapeDefinition candidate = shapePool[pickIndex];
+
+                remaining--;
+                shapePool[pickIndex] = shapePool[remaining];
+                shapePool[remaining] = candidate;
+
+                if (CanShapeFitOnBoard(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        private bool CanShapeFitOnBoard(ShapeDefinition def)
+        {
+            if (def == null || def.offsets == null) return false;
+            if (GridManager.Instance == null) return true;
+
+            Vector2Int[] offsets = def.offsets;
+            for (int x = 0; x < GridManager.Width; x++)
+            {
+                for (int y = 0; y < GridManager.Height; y++)
+                {
+                    if (GridManager.Instance.CanPlaceShape(offsets, x, y))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private void SpawnShapeAtSlot(int slotIndex, ShapeDefinition specificDef = null)
@@ -186,17 +273,9 @@ namespace BlockClash.Shapes
             {
                 if (currentShapes[i] == null) continue;
 
-                var offsets = currentShapes[i].Definition.offsets;
-
-                for (int x = 0; x < GridManager.Width; x++)
+                if (CanShapeFitOnBoard(currentShapes[i].Definition))
                 {
-                    for (int y = 0; y < GridManager.Height; y++)
-                    {
-                        if (GridManager.Instance.CanPlaceShape(offsets, x, y))
-                        {
-                            return true;
-                        }
-                    }
+                    return true;
                 }
             }
 
