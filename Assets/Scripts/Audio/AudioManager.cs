@@ -15,6 +15,9 @@ namespace BlockClash.Audio
         [SerializeField] private AudioClip gameOverClip;
         [SerializeField] private AudioClip buttonClickClip;
 
+        [Header("Escalating Streak SFX")]
+        [SerializeField] private AudioClip[] streakClips;
+
         private AudioSource sfxSource;
 
         public float Volume { get; private set; } = 1.0f;
@@ -31,8 +34,6 @@ namespace BlockClash.Audio
             DontDestroyOnLoad(gameObject);
 
             sfxSource = gameObject.AddComponent<AudioSource>();
-            sfxSource.playOnAwake = false;
-            sfxSource.spatialBlend = 0f;
 
             PrewarmAudioClips();
             LoadAudioSettings();
@@ -74,6 +75,14 @@ namespace BlockClash.Audio
             PrewarmClip(comboClip);
             PrewarmClip(gameOverClip);
             PrewarmClip(buttonClickClip);
+
+            if (streakClips != null)
+            {
+                for (int i = 0; i < streakClips.Length; i++)
+                {
+                    PrewarmClip(streakClips[i]);
+                }
+            }
         }
 
         private static void PrewarmClip(AudioClip clip)
@@ -86,7 +95,9 @@ namespace BlockClash.Audio
 
         public void LoadAudioSettings()
         {
-            if (CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null && CloudDataManager.Instance.CurrentPlayer.config != null)
+            if (CloudDataManager.Instance != null 
+                && CloudDataManager.Instance.CurrentPlayer != null 
+                && CloudDataManager.Instance.CurrentPlayer.config != null)
             {
                 Volume = Mathf.Clamp01(CloudDataManager.Instance.CurrentPlayer.config.sfxVolume);
                 IsMuted = CloudDataManager.Instance.CurrentPlayer.config.sfxMuted;
@@ -127,40 +138,58 @@ namespace BlockClash.Audio
 
         public void PlayPickup()
         {
-            PlayWithPitch(blockPickupClip, 0.95f, 1.05f);
+            PlayClip(blockPickupClip);
         }
 
         public void PlayPlace()
         {
-            PlayWithPitch(blockPlaceClip, 0.95f, 1.05f);
+            PlayClip(blockPlaceClip);
         }
 
         public void PlayLineClear(int linesCount)
         {
-            float pitch = 1.0f + (linesCount - 1) * 0.1f;
-            PlayWithPitch(lineClearClip, pitch, pitch);
+            PlayClip(lineClearClip);
+        }
+
+        public void PlayScoreStreak(int streak)
+        {
+            int safeStreak = Mathf.Max(1, streak);
+            AudioClip streakClip = GetStreakClipForTier(safeStreak);
+            PlayClip(streakClip != null ? streakClip : lineClearClip);
         }
 
         public void PlayCombo()
         {
-            PlayWithPitch(comboClip, 1.05f, 1.15f);
+            PlayScoreStreak(2);
         }
 
         public void PlayGameOver()
         {
-            PlayWithPitch(gameOverClip, 1.0f, 1.0f);
+            PlayClip(gameOverClip);
         }
 
         public void PlayButtonClick()
         {
-            PlayWithPitch(buttonClickClip, 1.0f, 1.0f);
+            PlayClip(buttonClickClip);
         }
 
-        private void PlayWithPitch(AudioClip clip, float minPitch, float maxPitch)
+        private AudioClip GetStreakClipForTier(int streakTier)
+        {
+            if (streakClips != null && streakClips.Length > 0)
+            {
+                int index = Mathf.Clamp(streakTier - 1, 0, streakClips.Length - 1);
+                if (streakClips[index] != null)
+                {
+                    return streakClips[index];
+                }
+            }
+            return comboClip != null ? comboClip : lineClearClip;
+        }
+
+        private void PlayClip(AudioClip clip)
         {
             if (clip == null || sfxSource == null || IsMuted || Volume <= 0.001f) return;
 
-            sfxSource.pitch = Random.Range(minPitch, maxPitch);
             sfxSource.PlayOneShot(clip, Volume);
         }
     }

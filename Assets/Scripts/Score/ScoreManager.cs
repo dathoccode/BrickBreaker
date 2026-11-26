@@ -146,11 +146,7 @@ namespace BlockClash.Score
 
                 if (AudioManager.Instance != null)
                 {
-                    AudioManager.Instance.PlayLineClear(linesCleared);
-                    if (CurrentStreak > 1 || linesCleared > 1)
-                    {
-                        AudioManager.Instance.PlayCombo();
-                    }
+                    AudioManager.Instance.PlayScoreStreak(CurrentStreak);
                 }
 
                 if (CurrentStreak > 1 || linesCleared > 1)
