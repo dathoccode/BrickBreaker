@@ -11,8 +11,6 @@ namespace BlockClash.Score
     {
         public static ScoreManager Instance { get; private set; }
 
-        private const string PrefKeyHighScore = "BLOCK_CLASH_HIGH_SCORE";
-
         public int CurrentScore { get; private set; }
         public int HighScore { get; private set; }
         public int CurrentStreak { get; private set; }
@@ -39,7 +37,7 @@ namespace BlockClash.Score
             }
             else
             {
-                HighScore = PlayerPrefs.GetInt(PrefKeyHighScore, 0);
+                HighScore = 0;
             }
         }
 
@@ -107,7 +105,6 @@ namespace BlockClash.Score
             if (player != null)
             {
                 HighScore = player.highScore;
-                PlayerPrefs.SetInt(PrefKeyHighScore, HighScore);
                 OnScoreUpdated?.Invoke(CurrentScore, HighScore);
             }
         }
@@ -180,8 +177,7 @@ namespace BlockClash.Score
                 HighScore = CurrentScore;
                 isHighScoreDirty = true;
 
-                // Chỉ cập nhật trong bộ nhớ RAM khi đang kéo thả để tránh ghi đĩa (File.WriteAllText/PlayerPrefs.Save) và bắn HTTP PUT mỗi lượt
-                PlayerPrefs.SetInt(PrefKeyHighScore, HighScore);
+                // Chỉ cập nhật trong bộ nhớ RAM khi đang kéo thả để tránh ghi đĩa (File.WriteAllText) và bắn HTTP PUT mỗi lượt
                 if (CloudDataManager.Instance != null)
                 {
                     CloudDataManager.Instance.UpdateHighScoreInMemory(HighScore);
@@ -196,14 +192,9 @@ namespace BlockClash.Score
             if (!isHighScoreDirty) return;
             isHighScoreDirty = false;
 
-            PlayerPrefs.SetInt(PrefKeyHighScore, HighScore);
             if (CloudDataManager.Instance != null)
             {
                 CloudDataManager.Instance.UpdateHighScore(HighScore, syncCloud);
-            }
-            else
-            {
-                PlayerPrefs.Save();
             }
         }
 
@@ -219,10 +210,6 @@ namespace BlockClash.Score
                 CloudDataManager.Instance.AddGold(goldReward);
                 CloudDataManager.Instance.SaveLocalData();
                 CloudDataManager.Instance.SyncWithCloud();
-            }
-            else
-            {
-                PlayerPrefs.Save();
             }
 
             if (AudioManager.Instance != null)

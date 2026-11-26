@@ -1,13 +1,11 @@
 using UnityEngine;
+using BlockClash.Cloud;
 
 namespace BlockClash.Audio
 {
     public class AudioManager : MonoBehaviour
     {
         public static AudioManager Instance { get; private set; }
-
-        private const string PrefKeyVolume = "BLOCK_CLASH_SFX_VOLUME";
-        private const string PrefKeyMuted = "BLOCK_CLASH_SFX_MUTED";
 
         [Header("Audio Clips")]
         [SerializeField] private AudioClip blockPickupClip;
@@ -40,6 +38,34 @@ namespace BlockClash.Audio
             LoadAudioSettings();
         }
 
+        private void Start()
+        {
+            if (CloudDataManager.Instance != null)
+            {
+                CloudDataManager.Instance.OnDataLoaded += HandlePlayerDataLoaded;
+                if (CloudDataManager.Instance.CurrentPlayer != null)
+                {
+                    HandlePlayerDataLoaded(CloudDataManager.Instance.CurrentPlayer);
+                }
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (CloudDataManager.Instance != null)
+            {
+                CloudDataManager.Instance.OnDataLoaded -= HandlePlayerDataLoaded;
+            }
+        }
+
+        private void HandlePlayerDataLoaded(PlayerData data)
+        {
+            if (data == null || data.config == null) return;
+            Volume = Mathf.Clamp01(data.config.sfxVolume);
+            IsMuted = data.config.sfxMuted;
+            ApplyAudioSettings();
+        }
+
         private void PrewarmAudioClips()
         {
             PrewarmClip(blockPickupClip);
@@ -60,24 +86,34 @@ namespace BlockClash.Audio
 
         public void LoadAudioSettings()
         {
-            Volume = PlayerPrefs.GetFloat(PrefKeyVolume, 1.0f);
-            IsMuted = PlayerPrefs.GetInt(PrefKeyMuted, 0) == 1;
+            if (CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null && CloudDataManager.Instance.CurrentPlayer.config != null)
+            {
+                Volume = Mathf.Clamp01(CloudDataManager.Instance.CurrentPlayer.config.sfxVolume);
+                IsMuted = CloudDataManager.Instance.CurrentPlayer.config.sfxMuted;
+            }
             ApplyAudioSettings();
         }
 
         public void SetVolume(float volume)
         {
             Volume = Mathf.Clamp01(volume);
-            PlayerPrefs.SetFloat(PrefKeyVolume, Volume);
             ApplyAudioSettings();
+
+            if (CloudDataManager.Instance != null)
+            {
+                CloudDataManager.Instance.UpdateAudioSettings(Volume, IsMuted);
+            }
         }
 
         public void SetMuted(bool muted)
         {
             IsMuted = muted;
-            PlayerPrefs.SetInt(PrefKeyMuted, IsMuted ? 1 : 0);
-            PlayerPrefs.Save();
             ApplyAudioSettings();
+
+            if (CloudDataManager.Instance != null)
+            {
+                CloudDataManager.Instance.UpdateAudioSettings(Volume, IsMuted);
+            }
         }
 
         private void ApplyAudioSettings()

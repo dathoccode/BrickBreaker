@@ -17,14 +17,15 @@ namespace BlockClash.Cloud
         public int losses;
         public int winStreak;
         public List<string> unlockedSkins = new List<string>();
+        public ConfigurationData config = new ConfigurationData();
         public long lastSyncTimestamp;
+        public bool hasUnsyncedChanges;
         public SavedSessionData savedSession = new SavedSessionData();
 
         public PlayerData()
         {
             Guid guid = Guid.NewGuid();
             playerId = guid.ToString("N").Substring(0, 12);
-            // Dùng hàm băm thuần C# (.NET) thay vì UnityEngine.Random.Range để không bị lỗi UnityException khi Serialization
             int suffix = (Math.Abs(guid.GetHashCode()) % 9000) + 1000;
             playerName = $"Player_{suffix}";
             highScore = 0;
@@ -35,7 +36,9 @@ namespace BlockClash.Cloud
             losses = 0;
             winStreak = 0;
             unlockedSkins = new List<string> { "default" };
+            config = new ConfigurationData();
             lastSyncTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            hasUnsyncedChanges = false;
             savedSession = new SavedSessionData();
         }
 
@@ -49,7 +52,12 @@ namespace BlockClash.Cloud
             if (string.IsNullOrEmpty(json)) return new PlayerData();
             try
             {
-                return JsonUtility.FromJson<PlayerData>(json);
+                PlayerData data = JsonUtility.FromJson<PlayerData>(json);
+                if (data != null && data.config == null)
+                {
+                    data.config = new ConfigurationData();
+                }
+                return data ?? new PlayerData();
             }
             catch (Exception e)
             {

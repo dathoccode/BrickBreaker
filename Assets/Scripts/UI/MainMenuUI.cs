@@ -30,9 +30,6 @@ namespace BlockClash.UI
         [SerializeField] private TMP_InputField playerNameInput;
         [SerializeField] private Button closeSettingsButton;
 
-        private const string PrefKeyVolume = "BLOCK_CLASH_SFX_VOLUME";
-        private const string PrefKeyMuted = "BLOCK_CLASH_SFX_MUTED";
-
         private void Awake()
         {
             QualitySettings.vSyncCount = 0;
@@ -76,13 +73,9 @@ namespace BlockClash.UI
                     RefreshPlayerSummary(CloudDataManager.Instance.CurrentPlayer);
                 }
             }
-            else
+            else if (playerSummaryText != null)
             {
-                int high = PlayerPrefs.GetInt("BLOCK_CLASH_HIGH_SCORE", 0);
-                if (playerSummaryText != null)
-                {
-                    playerSummaryText.text = $"Kỷ lục: {high}";
-                }
+                playerSummaryText.text = "Kỷ lục: 0";
             }
 
             LoadSettingsToUI();
@@ -118,17 +111,23 @@ namespace BlockClash.UI
             {
                 playerNameInput.text = data.playerName;
             }
+
+            LoadSettingsToUI();
         }
 
         private void LoadSettingsToUI()
         {
+            ConfigurationData cfg = CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null
+                ? CloudDataManager.Instance.CurrentPlayer.config
+                : null;
+
             float vol = AudioManager.Instance != null
                 ? AudioManager.Instance.Volume
-                : PlayerPrefs.GetFloat(PrefKeyVolume, 1.0f);
+                : (cfg != null ? cfg.sfxVolume : 1.0f);
 
             bool muted = AudioManager.Instance != null
                 ? AudioManager.Instance.IsMuted
-                : PlayerPrefs.GetInt(PrefKeyMuted, 0) == 1;
+                : (cfg != null && cfg.sfxMuted);
 
             if (volumeSlider != null)
             {
@@ -199,10 +198,10 @@ namespace BlockClash.UI
             {
                 AudioManager.Instance.SetVolume(value);
             }
-            else
+            else if (CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null)
             {
-                PlayerPrefs.SetFloat(PrefKeyVolume, Mathf.Clamp01(value));
-                PlayerPrefs.Save();
+                bool currentMuted = CloudDataManager.Instance.CurrentPlayer.config != null && CloudDataManager.Instance.CurrentPlayer.config.sfxMuted;
+                CloudDataManager.Instance.UpdateAudioSettings(value, currentMuted);
             }
 
             if (volumeValueText != null)
@@ -218,10 +217,10 @@ namespace BlockClash.UI
             {
                 AudioManager.Instance.SetMuted(isMuted);
             }
-            else
+            else if (CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null)
             {
-                PlayerPrefs.SetInt(PrefKeyMuted, isMuted ? 1 : 0);
-                PlayerPrefs.Save();
+                float currentVol = CloudDataManager.Instance.CurrentPlayer.config != null ? CloudDataManager.Instance.CurrentPlayer.config.sfxVolume : 1.0f;
+                CloudDataManager.Instance.UpdateAudioSettings(currentVol, isMuted);
             }
             PlayClickSound();
         }

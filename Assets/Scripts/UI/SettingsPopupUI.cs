@@ -15,9 +15,6 @@ namespace BlockClash.UI
         [SerializeField] private TMP_InputField playerNameInput;
         [SerializeField] private Button closeSettingsButton;
 
-        private const string PrefKeyVolume = "BLOCK_CLASH_SFX_VOLUME";
-        private const string PrefKeyMuted = "BLOCK_CLASH_SFX_MUTED";
-
         public bool IsOpen => gameObject.activeInHierarchy;
 
         private void Awake()
@@ -68,13 +65,17 @@ namespace BlockClash.UI
 
         public void LoadSettingsValuesToUI()
         {
+            ConfigurationData cfg = CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null
+                ? CloudDataManager.Instance.CurrentPlayer.config
+                : null;
+
             float vol = AudioManager.Instance != null
                 ? AudioManager.Instance.Volume
-                : PlayerPrefs.GetFloat(PrefKeyVolume, 1.0f);
+                : (cfg != null ? cfg.sfxVolume : 1.0f);
 
             bool muted = AudioManager.Instance != null
                 ? AudioManager.Instance.IsMuted
-                : PlayerPrefs.GetInt(PrefKeyMuted, 0) == 1;
+                : (cfg != null && cfg.sfxMuted);
 
             if (volumeSlider != null) volumeSlider.SetValueWithoutNotify(vol);
             if (volumeValueText != null) volumeValueText.text = $"Âm lượng: {Mathf.RoundToInt(vol * 100f)}%";
@@ -103,10 +104,10 @@ namespace BlockClash.UI
             {
                 AudioManager.Instance.SetVolume(value);
             }
-            else
+            else if (CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null)
             {
-                PlayerPrefs.SetFloat(PrefKeyVolume, Mathf.Clamp01(value));
-                PlayerPrefs.Save();
+                bool currentMuted = CloudDataManager.Instance.CurrentPlayer.config != null && CloudDataManager.Instance.CurrentPlayer.config.sfxMuted;
+                CloudDataManager.Instance.UpdateAudioSettings(value, currentMuted);
             }
 
             if (volumeValueText != null)
@@ -122,10 +123,10 @@ namespace BlockClash.UI
             {
                 AudioManager.Instance.SetMuted(muted);
             }
-            else
+            else if (CloudDataManager.Instance != null && CloudDataManager.Instance.CurrentPlayer != null)
             {
-                PlayerPrefs.SetInt(PrefKeyMuted, muted ? 1 : 0);
-                PlayerPrefs.Save();
+                float currentVol = CloudDataManager.Instance.CurrentPlayer.config != null ? CloudDataManager.Instance.CurrentPlayer.config.sfxVolume : 1.0f;
+                CloudDataManager.Instance.UpdateAudioSettings(currentVol, muted);
             }
 
             PlayClick();

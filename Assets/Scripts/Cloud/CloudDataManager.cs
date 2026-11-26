@@ -11,13 +11,9 @@ namespace BlockClash.Cloud
         public static CloudDataManager Instance { get; private set; }
 
         private const string LocalSaveFileName = "player_cloud_cache.json";
-        private const string PrefKeyPlayerId = "BLOCK_CLASH_PLAYER_ID";
-        private const string PrefKeyHasUnsynced = "BLOCK_CLASH_HAS_UNSYNCED";
 
         [Header("Cloud Configuration")]
-        [Tooltip("Bật chế độ đồng bộ máy chủ đám mây")]
         [SerializeField] private bool enableCloudSync = true;
-        [Tooltip("Dán URL Firebase Realtime Database hoặc REST Endpoint vào đây")]
         [SerializeField] private string customCloudEndpointUrl = "";
 
         public PlayerData CurrentPlayer { get; private set; }
@@ -27,7 +23,7 @@ namespace BlockClash.Cloud
         public event Action<SyncStatus> OnSyncStatusChanged;
 
         private string LocalSavePath => Path.Combine(Application.persistentDataPath, LocalSaveFileName);
-        private bool HasUnsyncedLocalChanges => PlayerPrefs.GetInt(PrefKeyHasUnsynced, 0) == 1;
+        private bool HasUnsyncedLocalChanges => CurrentPlayer != null && CurrentPlayer.hasUnsyncedChanges;
         private bool lastPullFoundCloudRecord = false;
         private Coroutine debouncedSessionSyncCoroutine;
 
@@ -52,9 +48,17 @@ namespace BlockClash.Cloud
             }
         }
 
+        private void OnApplicationQuit()
+        {
+            SaveLocalData();
+        }
+
         private void MarkLocalDirty(bool isDirty)
         {
-            PlayerPrefs.SetInt(PrefKeyHasUnsynced, isDirty ? 1 : 0);
+            if (CurrentPlayer != null)
+            {
+                CurrentPlayer.hasUnsyncedChanges = isDirty;
+            }
         }
 
         private void LoadLocalData()
@@ -65,11 +69,11 @@ namespace BlockClash.Cloud
                 {
                     string json = File.ReadAllText(LocalSavePath);
                     CurrentPlayer = PlayerData.FromJson(json);
-                    Debug.Log($"[CloudDataManager] Đã nạp dữ liệu cục bộ! Người chơi: {CurrentPlayer.playerName} ({CurrentPlayer.playerId}), Kỷ lục: {CurrentPlayer.highScore}, Vàng: {CurrentPlayer.gold}");
+                    Debug.Log($"[CloudDataManager] Đã nạp dữ liệu cache cục bộ! Người chơi: {CurrentPlayer.playerName} ({CurrentPlayer.playerId}), Kỷ lục: {CurrentPlayer.highScore}, Vàng: {CurrentPlayer.gold}");
                 }
                 catch (Exception ex)
                 {
-                    Debug.LogWarning($"[CloudDataManager] Không thể đọc file save cục bộ: {ex.Message}. Khởi tạo người chơi mới.");
+                    Debug.LogWarning($"[CloudDataManager] Không thể đọc file cache cục bộ: {ex.Message}. Khởi tạo người chơi mới.");
                     CreateNewPlayerData();
                 }
             }
@@ -85,19 +89,14 @@ namespace BlockClash.Cloud
         {
             CurrentPlayer = new PlayerData();
 
-            if (PlayerPrefs.HasKey(PrefKeyPlayerId))
+            string deviceId = SystemInfo.deviceUniqueIdentifier;
+            if (!string.IsNullOrEmpty(deviceId) && deviceId != SystemInfo.unsupportedIdentifier)
             {
-                CurrentPlayer.playerId = PlayerPrefs.GetString(PrefKeyPlayerId);
-            }
-            else
-            {
-                PlayerPrefs.SetString(PrefKeyPlayerId, CurrentPlayer.playerId);
-            }
-
-            int oldHighScore = PlayerPrefs.GetInt("BLOCK_CLASH_HIGH_SCORE", 0);
-            if (oldHighScore > 0)
-            {
-                CurrentPlayer.highScore = oldHighScore;
+                string cleanId = deviceId.Replace("-", "").Trim();
+                if (cleanId.Length >= 12)
+                {
+                    CurrentPlayer.playerId = cleanId.Substring(0, 12);
+                }
             }
 
             MarkLocalDirty(true);
@@ -113,14 +112,10 @@ namespace BlockClash.Cloud
             {
                 string json = CurrentPlayer.ToJson();
                 File.WriteAllText(LocalSavePath, json);
-
-                PlayerPrefs.SetString(PrefKeyPlayerId, CurrentPlayer.playerId);
-                PlayerPrefs.SetInt("BLOCK_CLASH_HIGH_SCORE", CurrentPlayer.highScore);
-                PlayerPrefs.Save();
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[CloudDataManager] Lỗi khi lưu dữ liệu cục bộ: {ex.Message}");
+                Debug.LogError($"[CloudDataManager] Lỗi khi lưu dữ liệu cache cục bộ: {ex.Message}");
             }
         }
 
@@ -172,6 +167,29 @@ namespace BlockClash.Cloud
             if (enableCloudSync)
             {
                 SyncWithCloud();
+            }
+        }
+
+        public void UpdateAudioSettings(float volume, bool muted, bool syncToCloud = true)
+        {
+            if (CurrentPlayer == null) return;
+            if (CurrentPlayer.config == null)
+            {
+                CurrentPlayer.config = new ConfigurationData();
+            }
+
+            CurrentPlayer.config.sfxVolume = Mathf.Clamp01(volume);
+            CurrentPlayer.config.sfxMuted = muted;
+            MarkLocalDirty(true);
+            SaveLocalData();
+
+            if (enableCloudSync && syncToCloud)
+            {
+                if (debouncedSessionSyncCoroutine != null)
+                {
+                    StopCoroutine(debouncedSessionSyncCoroutine);
+                }
+                debouncedSessionSyncCoroutine = StartCoroutine(DebouncedSessionSyncRoutine());
             }
         }
 
@@ -309,7 +327,6 @@ namespace BlockClash.Cloud
         [ContextMenu("Test Pull From Cloud (GET)")]
         public void PullFromCloud()
         {
-            // Khi bấm Pull trực tiếp, luôn ưu tiên lấy đúng 100% giá trị trên Cloud (kể cả tăng hay giảm)
             StartCoroutine(PullFromCloudRoutine(forceOverwrite: true));
         }
 
@@ -354,6 +371,11 @@ namespace BlockClash.Cloud
                                 CurrentPlayer.wins = cloudData.wins;
                                 CurrentPlayer.losses = cloudData.losses;
                                 CurrentPlayer.winStreak = cloudData.winStreak;
+                                if (cloudData.config != null)
+                                {
+                                    CurrentPlayer.config = cloudData.config;
+                                    CurrentPlayer.config.sfxVolume = Mathf.Clamp01(CurrentPlayer.config.sfxVolume);
+                                }
                                 if (cloudData.savedSession != null)
                                 {
                                     CurrentPlayer.savedSession = cloudData.savedSession;
@@ -364,11 +386,16 @@ namespace BlockClash.Cloud
                             {
                                 // Trường hợp máy vừa chơi offline chưa kịp đẩy lên mạng: Gộp giữ thành tích cao nhất
                                 CurrentPlayer.highScore = Mathf.Max(CurrentPlayer.highScore, cloudData.highScore);
-                                CurrentPlayer.gold = Mathf.Max(CurrentPlayer.gold, cloudData.gold);
-                                CurrentPlayer.eloRating = cloudData.eloRating > 0 ? cloudData.eloRating : CurrentPlayer.eloRating;
-                                CurrentPlayer.matchesPlayed = Mathf.Max(CurrentPlayer.matchesPlayed, cloudData.matchesPlayed);
-                                CurrentPlayer.wins = Mathf.Max(CurrentPlayer.wins, cloudData.wins);
-                                CurrentPlayer.losses = Mathf.Max(CurrentPlayer.losses, cloudData.losses);
+                                
+                                if (cloudData.matchesPlayed > CurrentPlayer.matchesPlayed && cloudData.eloRating > 0)
+                                {
+                                    CurrentPlayer.eloRating = cloudData.eloRating;
+                                    CurrentPlayer.winStreak = cloudData.winStreak;
+                                    CurrentPlayer.wins = cloudData.wins;
+                                    CurrentPlayer.losses = cloudData.losses;
+                                    CurrentPlayer.matchesPlayed = cloudData.matchesPlayed;
+                                    CurrentPlayer.gold = cloudData.gold;
+                                }
                             }
 
                             SaveLocalData();
@@ -392,6 +419,7 @@ namespace BlockClash.Cloud
             StartCoroutine(SyncRoutine());
         }
 
+        // (PUT) Sync local data to cloud
         private IEnumerator SyncRoutine()
         {
             SetSyncStatus(SyncStatus.Syncing);
@@ -400,8 +428,8 @@ namespace BlockClash.Cloud
             {
                 yield return new WaitForSeconds(0.5f);
                 CurrentPlayer.lastSyncTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                SaveLocalData();
                 MarkLocalDirty(false);
+                SaveLocalData();
 
                 SetSyncStatus(SyncStatus.SyncedSuccess);
                 Debug.Log($"<color=yellow>[CloudDataManager - SIMULATED] Chưa điền Custom Cloud Endpoint URL. Đã lưu cục bộ: HighScore={CurrentPlayer.highScore}, Gold={CurrentPlayer.gold}</color>");
@@ -424,6 +452,7 @@ namespace BlockClash.Cloud
                     if (req.result == UnityWebRequest.Result.Success)
                     {
                         MarkLocalDirty(false);
+                        SaveLocalData();
                         SetSyncStatus(SyncStatus.SyncedSuccess);
                     }
                     else
