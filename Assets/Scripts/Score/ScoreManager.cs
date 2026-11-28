@@ -196,6 +196,13 @@ namespace BlockClash.Score
 
         private void HandleGameOver()
         {
+            if (BlockClash.Multiplayer.MatchManager.Instance != null &&
+                BlockClash.Multiplayer.MatchManager.Instance.CurrentMatchMode != BlockClash.Multiplayer.MatchMode.Solo)
+            {
+                FlushHighScoreIfNeeded(syncCloud: false);
+                return;
+            }
+
             bool isNewRecord = CurrentScore >= HighScore && CurrentScore > 0;
             isHighScoreDirty = false;
 

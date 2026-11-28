@@ -60,13 +60,19 @@ namespace BlockClash.Multiplayer
         {
             if (cellImages == null) return;
 
-            int count = Mathf.Min(cellImages.Length, Width * Height);
+            int totalCells = Width * Height;
+            int count = Mathf.Min(cellImages.Length, totalCells);
             for (int i = 0; i < count; i++)
             {
-                if (cellImages[i] != null)
+                Image cell = cellImages[i];
+                if (cell != null)
                 {
-                    bool isOccupied = ((bitmask >> i) & 1UL) == 1UL;
-                    cellImages[i].color = isOccupied ? occupiedBlockColor : emptyCellColor;
+                    // Lấy đúng thứ tự ô trong GridLayoutGroup (0 = Top-Left .. 63 = Bottom-Right)
+                    // kể cả khi kéo thả mảng 64 ô từ dưới lên trên trong Hierarchy
+                    int siblingIndex = cell.transform.GetSiblingIndex();
+                    int bitIndex = (siblingIndex >= 0 && siblingIndex < totalCells) ? siblingIndex : i;
+                    bool isOccupied = ((bitmask >> bitIndex) & 1UL) == 1UL;
+                    cell.color = isOccupied ? occupiedBlockColor : emptyCellColor;
                 }
             }
         }

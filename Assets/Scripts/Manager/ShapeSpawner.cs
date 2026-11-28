@@ -101,8 +101,8 @@ namespace BlockClash.Shapes
 
         private bool IsSoloMode()
         {
-            return MultiplayerBattleManager.Instance == null ||
-                   MultiplayerBattleManager.Instance.CurrentMatchMode == MatchMode.Solo;
+            return MatchManager.Instance == null ||
+                   MatchManager.Instance.CurrentMatchMode == MatchMode.Solo;
         }
 
         private void HandleCloudDataLoaded(PlayerData player)
