@@ -129,9 +129,9 @@ namespace BlockClash.UI
                 UpdatePlayerProfileUI(CloudDataManager.Instance.CurrentPlayer);
             }
 
-            if (MultiplayerBattleManager.Instance != null && opponentNameText != null)
+            if (MatchManager.Instance != null && opponentNameText != null)
             {
-                opponentNameText.text = MultiplayerBattleManager.Instance.OpponentName;
+                opponentNameText.text = MatchManager.Instance.OpponentName;
             }
         }
 
@@ -201,15 +201,26 @@ namespace BlockClash.UI
             {
                 StopCoroutine(comboCoroutine);
             }
-            comboCoroutine = StartCoroutine(AnimateComboPopup());
+            comboCoroutine = StartCoroutine(AnimateComboPopup(1.0f));
         }
 
-        private IEnumerator AnimateComboPopup()
+        public void ShowStatusNotice(string message, float duration = 2.2f)
+        {
+            if (comboPopupText == null || string.IsNullOrWhiteSpace(message)) return;
+
+            comboPopupText.text = message;
+            if (comboCoroutine != null)
+            {
+                StopCoroutine(comboCoroutine);
+            }
+            comboCoroutine = StartCoroutine(AnimateComboPopup(Mathf.Max(1.0f, duration)));
+        }
+
+        private IEnumerator AnimateComboPopup(float duration)
         {
             comboPopupText.gameObject.SetActive(true);
             Transform tr = comboPopupText.transform;
 
-            float duration = 1.0f;
             float elapsed = 0f;
             tr.localScale = Vector3.one * 0.3f;
 

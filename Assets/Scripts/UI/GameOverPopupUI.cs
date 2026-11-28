@@ -76,11 +76,42 @@ namespace BlockClash.UI
                 newRecordBadge.SetActive(isNewBest);
             }
 
-            // Chỉ cho phép hồi sinh bằng quảng cáo tối đa 1 lần mỗi ván
-            bool canRevive = ShapeSpawner.Instance != null && ShapeSpawner.Instance.CanUseRevive;
+            // Chỉ cho phép hồi sinh bằng quảng cáo tối đa 1 lần mỗi ván ở chế độ Solo
+            bool isSolo = MatchManager.Instance == null || MatchManager.Instance.CurrentMatchMode == MatchMode.Solo;
+            bool canRevive = isSolo && ShapeSpawner.Instance != null && ShapeSpawner.Instance.CanUseRevive;
             if (reviveAdButton != null)
             {
                 reviveAdButton.gameObject.SetActive(canRevive);
+            }
+
+            transform.SetAsLastSibling();
+            gameObject.SetActive(true);
+        }
+
+        public void ShowMatchResult(bool isVictory, int finalScore, int eloDelta, int goldReward)
+        {
+            Time.timeScale = 1f;
+
+            if (finalScoreText != null)
+            {
+                finalScoreText.text = $"Score: {finalScore}";
+            }
+
+            if (highScoreText != null)
+            {
+                string resultLabel = isVictory ? "CHIẾN THẮNG!" : "THẤT BẠI!";
+                string eloSign = isVictory ? "+" : "-";
+                highScoreText.text = $"{resultLabel} ({eloSign}{eloDelta} Elo | +{goldReward} Vàng)";
+            }
+
+            if (newRecordBadge != null)
+            {
+                newRecordBadge.SetActive(isVictory);
+            }
+
+            if (reviveAdButton != null)
+            {
+                reviveAdButton.gameObject.SetActive(false);
             }
 
             transform.SetAsLastSibling();
@@ -147,10 +178,10 @@ namespace BlockClash.UI
                 ShapeSpawner.Instance.ResetGame();
             }
 
-            if (MultiplayerBattleManager.Instance != null &&
-                MultiplayerBattleManager.Instance.CurrentMatchMode != MatchMode.Solo)
+            if (MatchManager.Instance != null &&
+                MatchManager.Instance.CurrentMatchMode != MatchMode.Solo)
             {
-                MultiplayerBattleManager.Instance.StartMatch(MultiplayerBattleManager.Instance.CurrentMatchMode);
+                MatchManager.Instance.StartMatch(MatchManager.Instance.CurrentMatchMode);
             }
         }
 

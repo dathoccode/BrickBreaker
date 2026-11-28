@@ -57,25 +57,25 @@ namespace BlockClash.UI
 
         private void Start()
         {
-            if (MultiplayerBattleManager.Instance != null)
+            if (MatchManager.Instance != null)
             {
-                MultiplayerBattleManager.Instance.OnBattleStateChanged += HandleStateChanged;
-                MultiplayerBattleManager.Instance.OnMatchFinished += HandleMatchFinished;
-                MultiplayerBattleManager.Instance.OnAttackSent += ShowBanner;
-                MultiplayerBattleManager.Instance.OnGarbageReceived += HandleGarbageReceived;
+                MatchManager.Instance.OnBattleStateChanged += HandleStateChanged;
+                MatchManager.Instance.OnMatchFinished += HandleMatchFinished;
+                MatchManager.Instance.OnAttackSent += ShowBanner;
+                MatchManager.Instance.OnGarbageReceived += HandleGarbageReceived;
 
-                HandleStateChanged(MultiplayerBattleManager.Instance.State);
+                HandleStateChanged(MatchManager.Instance.State);
             }
         }
 
         private void OnDestroy()
         {
-            if (MultiplayerBattleManager.Instance != null)
+            if (MatchManager.Instance != null)
             {
-                MultiplayerBattleManager.Instance.OnBattleStateChanged -= HandleStateChanged;
-                MultiplayerBattleManager.Instance.OnMatchFinished -= HandleMatchFinished;
-                MultiplayerBattleManager.Instance.OnAttackSent -= ShowBanner;
-                MultiplayerBattleManager.Instance.OnGarbageReceived -= HandleGarbageReceived;
+                MatchManager.Instance.OnBattleStateChanged -= HandleStateChanged;
+                MatchManager.Instance.OnMatchFinished -= HandleMatchFinished;
+                MatchManager.Instance.OnAttackSent -= ShowBanner;
+                MatchManager.Instance.OnGarbageReceived -= HandleGarbageReceived;
             }
 
             if (playAgainButton != null)
@@ -166,9 +166,12 @@ namespace BlockClash.UI
         public void OnFindMatchClicked()
         {
             if (AudioManager.Instance != null) AudioManager.Instance.PlayButtonClick();
-            if (MultiplayerBattleManager.Instance != null)
+            if (MatchManager.Instance != null)
             {
-                MultiplayerBattleManager.Instance.StartMatch(MatchMode.BotDuel);
+                MatchMode targetMode = MatchManager.Instance.CurrentMatchMode != MatchMode.Solo
+                    ? MatchManager.Instance.CurrentMatchMode
+                    : MatchMode.OnlineP2P;
+                MatchManager.Instance.StartMatch(targetMode);
             }
         }
 
@@ -181,9 +184,12 @@ namespace BlockClash.UI
             if (ScoreManager.Instance != null) ScoreManager.Instance.ResetScore();
             if (ShapeSpawner.Instance != null) ShapeSpawner.Instance.ResetGame();
 
-            if (MultiplayerBattleManager.Instance != null)
+            if (MatchManager.Instance != null)
             {
-                MultiplayerBattleManager.Instance.StartMatch(MatchMode.BotDuel);
+                MatchMode targetMode = MatchManager.Instance.CurrentMatchMode != MatchMode.Solo
+                    ? MatchManager.Instance.CurrentMatchMode
+                    : MatchMode.OnlineP2P;
+                MatchManager.Instance.StartMatch(targetMode);
             }
         }
     }

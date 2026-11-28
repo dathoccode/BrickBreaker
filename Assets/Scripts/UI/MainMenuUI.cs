@@ -91,7 +91,7 @@ namespace BlockClash.UI
 
             if (startSoloButton != null) startSoloButton.onClick.RemoveListener(OnStartSoloClicked);
             if (matchmakingButton != null) matchmakingButton.onClick.RemoveListener(OnMatchmakingClicked);
-            if (botDuelButton != null) botDuelButton.onClick.RemoveListener(OnMatchmakingClicked);
+            if (botDuelButton != null) botDuelButton.onClick.RemoveListener(OnBotDuelButtonClicked);
             if (settingsButton != null) settingsButton.onClick.RemoveListener(OnOpenSettingsClicked);
             if (quitButton != null) quitButton.onClick.RemoveListener(OnQuitClicked);
             if (closeSettingsButton != null) closeSettingsButton.onClick.RemoveListener(OnSaveAndCloseSettingsClicked);
@@ -158,7 +158,7 @@ namespace BlockClash.UI
             {
                 AudioManager.Instance.PlayButtonClick();
             }
-            MultiplayerBattleManager.SetLaunchMode(MatchMode.Solo);
+            MatchManager.SetLaunchMode(MatchMode.Solo);
             SceneManager.LoadScene(GameConstants.Scenes.GameScene);
         }
 
@@ -168,7 +168,7 @@ namespace BlockClash.UI
             {
                 AudioManager.Instance.PlayButtonClick();
             }
-            MultiplayerBattleManager.SetLaunchMode(MatchMode.OnlineP2P);
+            MatchManager.SetLaunchMode(MatchMode.OnlineP2P);
             SceneManager.LoadScene(GameConstants.Scenes.GameScene);
         }
 
@@ -178,7 +178,7 @@ namespace BlockClash.UI
             {
                 AudioManager.Instance.PlayButtonClick();
             }
-            MultiplayerBattleManager.SetLaunchMode(MatchMode.BotDuel);
+            MatchManager.SetLaunchMode(MatchMode.BotDuel);
             SceneManager.LoadScene(GameConstants.Scenes.GameScene);
         }
 

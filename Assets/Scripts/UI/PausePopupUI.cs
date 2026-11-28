@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using BlockClash.Audio;
 using BlockClash.Shapes;
+using BlockClash.Multiplayer;
 
 namespace BlockClash.UI
 {
@@ -50,7 +51,12 @@ namespace BlockClash.UI
 
         public void Show()
         {
-            Time.timeScale = 0f;
+            bool isOnline = MatchManager.Instance != null && MatchManager.Instance.CurrentMatchMode == MatchMode.OnlineP2P;
+            if (!isOnline)
+            {
+                Time.timeScale = 0f;
+            }
+
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
         }
@@ -88,7 +94,11 @@ namespace BlockClash.UI
             PlayClick();
             Time.timeScale = 1f;
 
-            if (ShapeSpawner.Instance != null)
+            if (MatchManager.Instance != null && MatchManager.Instance.CurrentMatchMode != MatchMode.Solo)
+            {
+                MatchManager.Instance.ForfeitAndLeaveMatch();
+            }
+            else if (ShapeSpawner.Instance != null)
             {
                 ShapeSpawner.Instance.SaveCurrentSessionState(syncImmediate: true);
             }
